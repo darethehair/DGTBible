@@ -32,7 +32,7 @@ The English female recordings for John 1 were generated with [Pocket TTS](https:
 
 ## Chronological reading and plans
 
-**Chronological** shows the New Testament in approximate historical order, with event headings and verse references. Select a verse reference to study it in the original book. The app remembers where you were in the chronological sequence. Parallel Gospel accounts remain separate. See the [chronology methodology](chronology/README.md) for sources and disputed placements.
+**Chronological** shows the New Testament in approximate historical order, with event headings and verse references. Use the timeline below each passage to jump between eras. Select a verse reference to study it in the original book. The app remembers where you were in the chronological sequence. Parallel Gospel accounts remain separate. See the [chronology methodology](chronology/README.md) for sources and disputed placements.
 
 Open **Reading plan** to create a canonical or chronological plan. Choose a start date and 30, 60, 90, 180, 365, or a custom number of days. The app balances daily assignments by DGT English word count. Reading and listening times are estimates. Progress is saved in this browser, and you can export or import a JSON backup.
 

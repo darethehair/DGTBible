@@ -1,4 +1,4 @@
-const APP_VERSION='v0.97';
+const APP_VERSION='v0.98';
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
@@ -54,7 +54,7 @@ async function loadChapter(ch,slug=state.slug,notes=editorialNotes){
 function scrollToVerse(id,toolbarClass,behavior='smooth'){const target=$(id);if(!target)return;const h=document.querySelector(toolbarClass)?.getBoundingClientRect().height||0;window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-h-12),behavior})}
 function setMode(mode,restore=true){
  const changed=state.mode!==mode;
- state.mode=mode;localStorage.setItem('dgt-mode',mode);$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';
+ state.mode=mode;localStorage.setItem('dgt-mode',mode);$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  if(state.data){if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
 }
@@ -185,6 +185,7 @@ async function renderChronological(following = false) {
    $('chronologyReading').innerHTML = event.verses.map(verse =>
     `<div class="chronology-verse" id="chronology-${verse.key}"><span class="variant-number"><button type="button" class="compact-number" data-chronology-study="${verse.key}">${esc(verse.label)}</button>${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}</span> <span>${esc(rows.get(verse.key))}</span></div>`
    ).join('');
+   renderChronologyEras(events,index);
    visibleEvent = event.id;
    $('chronologyHeading').textContent = event.title;
    $('chronologyDate').textContent = event.date || '';
@@ -203,6 +204,33 @@ async function renderChronological(following = false) {
   if (active()) $('status').textContent = error.message;
  }
 }
+
+const chronologyEras = [
+ ['prologues','Gospel prologues'],
+ ['birth-announcements','Birth and childhood'],
+ ['baptist','Jesus’ ministry'],
+ ['bethany','Final week and resurrection'],
+ ['jerusalem','The church in Acts'],
+ ['philippians','Letters and Revelation'],
+];
+
+function renderChronologyEras(events, current) {
+ const starts = chronologyEras.map(([id]) => events.findIndex(event => event.id === id));
+ $('chronologyEras').innerHTML = chronologyEras.map(([id,label],i) => {
+  const active = current >= starts[i] && current < (starts[i+1] ?? events.length);
+  return `<li><button type="button" data-era="${id}"${active?' aria-current="location"':''}>${esc(label)}</button></li>`;
+ }).join('');
+}
+
+$('chronologyEras').onclick = async event => {
+ const era = event.target.closest('[data-era]')?.dataset.era;
+ if (!era) return;
+ const {events} = await loadChronology(books);
+ const target = events.find(passage=>passage.id===era)?.verses[0];
+ if (!target) return;
+ await selectBook(target.slug,target.chapter,target.verse);
+ if (state.mode==='chronological') $('chronologyHeading').focus({preventScroll:true});
+};
 
 async function moveChronological(delta) {
  const {events} = await loadChronology(books);

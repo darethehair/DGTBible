@@ -106,7 +106,7 @@
   </nav>
 </section>
 <section id="chronologicalView" hidden>
-  <div class="compact-toolbar"><h2 id="chronologyHeading">Chronological reading</h2><span id="chronologyDate"></span></div>
+  <div class="compact-toolbar"><h2 id="chronologyHeading" tabindex="-1">Chronological reading</h2><span id="chronologyDate"></span></div>
   <nav class="chapter-nav" aria-label="Chronological passages">
     <button id="chronologyPrev" type="button" disabled>← Previous passage</button>
     <span id="chronologyPosition"></span>
@@ -117,8 +117,12 @@
     <button id="chronologyPrevBottom" type="button" disabled>← Previous passage</button>
     <button id="chronologyNextBottom" type="button" disabled>Next passage →</button>
   </nav>
+  <nav class="chronology-timeline" aria-labelledby="chronologyTimelineTitle">
+    <h3 id="chronologyTimelineTitle">New Testament timeline</h3>
+    <ol id="chronologyEras"></ol>
+  </nav>
 </section>
-<section><h2 id="chapterTitle">John 1</h2><div id="verseGrid" class="verse-grid"></div></section>
+<section id="chapterVerseSelector"><h2 id="chapterTitle">John 1</h2><div id="verseGrid" class="verse-grid"></div></section>
 <section class="about"><h2>About this experiment</h2><p>DGTBible is an experimental original-language study Bible. The English DGT text is translated directly from Greek with AI assistance rather than revised from an existing English Bible. The embedded New Testament base text is the SBL Greek New Testament (SBLGNT), used under CC BY 4.0. Difficult readings are intended to be checked against modern critical editions and manuscript evidence.</p></section>
 </main>
 <footer>Experimental study edition · DGTBible · Created by <a href="https://github.com/darethehair" target="_blank" rel="noopener noreferrer">Darethehair</a> · <a href="https://github.com/darethehair/DGTBible" target="_blank" rel="noopener noreferrer">GitHub repository</a></footer>
