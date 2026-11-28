@@ -34,9 +34,9 @@ The English female recordings for John 1 were generated with [Pocket TTS](https:
 
 **Chronological** shows the New Testament in approximate historical order, with event headings and verse references. Use the timeline below each passage to jump between eras. Select a verse reference to study it in the original book. The app remembers where you were in the chronological sequence. Parallel Gospel accounts remain separate. See the [chronology methodology](chronology/README.md) for sources and disputed placements.
 
-Open **Reading plan** to create a canonical or chronological plan. Choose a start date and 30, 60, 90, 180, 365, or a custom number of days. The app balances daily assignments by DGT English word count. Reading and listening times are estimates. Progress is saved in this browser, and you can export or import a JSON backup.
+Select **Today’s reading** to open your assignment at the first unread verse. If you have no plan, the shortcut opens **Reading plans**, with a 90-day chronological plan selected. You can create a canonical or chronological plan. Choose a start date and 30, 60, 90, 180, 365, or a custom number of days. The app balances daily assignments by DGT English word count. Reading and listening times are estimates. Progress is saved in this browser, and you can export or import a JSON backup.
 
-Mark individual verses or an assignment complete, review earlier days, or reschedule unread verses through a chosen completion date. With **Reading with audio**, the player queues the unread verses in assignment order and credits a verse after its recording finishes. Missing recordings remain unread. The plan and cached Scripture work offline.
+Mark the selected verse, individual verses from the assignment list, or an entire assignment complete, review earlier days, or reschedule unread verses through a chosen completion date. With **Reading with audio**, the player queues the unread verses in assignment order and credits a verse after its recording finishes. Missing recordings remain unread. The plan and cached Scripture work offline.
 
 ## Translation method
 

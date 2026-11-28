@@ -17,6 +17,7 @@
   <div class="selectors"><label>Book<select id="book"><option value="john">John</option><option value="1john">1 John</option></select></label><label>Chapter<select id="chapter"><option>1</option><option>2</option></select></label></div>
   <div class="view-controls">
     <div class="mode-switch" aria-label="Reading mode"><button type="button" data-mode="study">Study</button><button type="button" data-mode="chapter">Chapter</button><button type="button" data-mode="compact">Compact</button><button type="button" data-mode="chronological">Chronological</button></div>
+    <button id="openTodayReading" class="ghost audio-launch" type="button" aria-controls="readingPlan" disabled>Today’s reading</button>
     <button id="openAudio" class="ghost audio-launch" type="button" aria-controls="audioDock" aria-expanded="false" disabled>Recorded audio</button>
     <label class="theme-control" for="themeSelect">Theme
       <select id="themeSelect" aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
@@ -24,10 +25,12 @@
   </div>
 </section>
 <details id="readingPlan" class="plan-panel">
- <summary>Reading plan</summary>
+ <summary>Reading plans</summary>
  <p id="planMessage" role="status"></p>
+ <details id="planSetup" open>
+  <summary>Plan settings</summary>
  <form id="planForm" class="plan-fields">
-  <label>Order <select id="planOrder"><option value="canonical">Canonical</option><option value="chronological">Chronological</option></select></label>
+  <label>Order <select id="planOrder"><option value="canonical">Canonical</option><option value="chronological" selected>Chronological</option></select></label>
   <label>Duration <select id="planDays"><option>30</option><option>60</option><option selected>90</option><option>180</option><option>365</option><option value="custom">Custom</option></select></label>
   <label id="customDaysLabel" hidden>Days <input type="number" id="planCustomDays" min="1" max="7939" value="90"></label>
   <label>Start <input id="planStart" type="date" required></label>
@@ -35,16 +38,21 @@
   <label>Narrator <select id="planNarrator"></select></label>
   <button type="submit">Create plan</button>
  </form>
+ </details>
  <section id="planDashboard" hidden>
   <h2 id="planTitle"></h2>
   <progress id="planProgress" max="100" value="0" aria-label="Plan completion"></progress>
   <p id="planTotals"></p>
+  <p id="planTodayStatus"></p>
   <label>Assignment <select id="planAssignment"></select></label>
   <button type="button" id="planToday">Today</button>
   <p id="planDetail"></p>
   <div class="plan-fields">
-   <button type="button" id="planRead">Begin / resume reading</button>
+   <button type="button" id="planRead">Read from start</button>
+   <button type="button" id="planResume">Resume reading</button>
+   <button type="button" id="planMarkVerse" disabled>Mark selected verse read</button>
    <button type="button" id="planListen">Listen to unread verses</button>
+   <button type="button" id="planNextVerse" disabled>Next assigned verse →</button>
    <button type="button" id="planComplete">Mark assignment complete</button>
   </div>
   <details id="planVerseDetails"><summary>Individual verse progress</summary><div id="planVerseList"></div></details>

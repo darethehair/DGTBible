@@ -22,9 +22,15 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, current
 
  function mark() {
   document.querySelectorAll('.plan-current').forEach(node=>node.classList.remove('plan-current'));
-  if (!highlighted.size) return;
   const view = currentVerse();
-  if (!view) return;
+  const assigned = view && highlighted.has(view.key);
+  const currentRead = assigned && done.has(view.key);
+  const button = get('planMarkVerse');
+  button.disabled = !assigned;
+  const keys = activeDay()?.keys;
+  get('planNextVerse').disabled = !assigned || keys.at(-1) === view.key;
+  button.textContent = currentRead ? 'Mark selected verse unread' : 'Mark selected verse read';
+  if (!highlighted.size || !view) return;
   if (mode() === 'study' && highlighted.has(view.key)) get('verseCard').classList.add('plan-current');
   for (const node of document.querySelectorAll('.chapter-verse,.compact-verse,.chronology-verse')) {
    const key = node.classList.contains('chronology-verse') ? node.id.slice(11)
@@ -76,10 +82,15 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, current
    return new Option(`Day ${i+1} · ${entry.date} · ${status}`,i);
   }));
   select.value = selected;
-  get('planToday').disabled = todayIndex() < 0;
+  const today = todayIndex();
+  const overdue = plan.assignments.filter(day=>day.date<readingToday() && firstUnread(day)).length;
+  const todayLabel = today < 0 ? 'No assignment scheduled for today' : `Today: day ${today+1} of ${plan.assignments.length}`;
+  get('planTodayStatus').textContent = todayLabel + (overdue ? ` · ${overdue} overdue ${overdue===1?'assignment':'assignments'}` : '');
+  get('planToday').disabled = today < 0;
   get('planEnd').value = get('planEnd').value || plan.assignments.at(-1).date;
   const words = day.keys.reduce((total,key)=>total+data.byKey.get(key).words,0);
   const remaining = day.keys.filter(key=>!done.has(key));
+  get('planResume').disabled = !remaining.length;
   get('planDetail').textContent = `${assignmentLabels(day.keys,data)} · ${remaining.length} of ${day.keys.length} verses remaining · about ${Math.ceil(words/220)} min reading · about ${Math.ceil(words/150)} min listening (estimate)`;
   get('planComplete').disabled = !remaining.length;
   get('planListen').hidden = !plan.listening;
@@ -98,6 +109,7 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, current
 
  function install(next, rescheduling = false) {
   if (!rescheduling) planSession++;
+  get('planSetup').open = false;
   plan = next;
   done = new Set(plan.completed);
   selected = currentIndex();
@@ -128,10 +140,39 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, current
  get('planToday').onclick = () => { selected = todayIndex(); void render(); };
  get('planComplete').onclick = () => update(activeDay().keys);
  get('planVerseDetails').ontoggle = handle(async () => renderVerseList(await corpus()));
- get('planRead').onclick = handle(async () => {
-  const day = activeDay(), data = await corpus();
-  const key = day.keys.find(candidate=>!done.has(candidate)) || day.keys[0];
+ const firstUnread = day => day.keys.find(key=>!done.has(key));
+ async function openAssigned(key) {
+  if (!key) return;
+  const data = await corpus();
   await openVerse(data.byKey.get(key),plan.order==='chronological'?'chronological':'study');
+ }
+ get('planRead').onclick = handle(() => openAssigned(activeDay().keys[0]));
+ get('planResume').onclick = handle(() => openAssigned(firstUnread(activeDay())));
+ get('planMarkVerse').onclick = () => {
+  const key = currentVerse()?.key;
+  if (activeDay()?.keys.includes(key)) update([key],!done.has(key));
+ };
+ get('planNextVerse').onclick = handle(() => {
+  const keys = activeDay().keys;
+  const offset = keys.indexOf(currentVerse()?.key);
+  if (offset >= 0) return openAssigned(keys[offset+1]);
+ });
+ get('openTodayReading').onclick = handle(async () => {
+  get('readingPlan').open = true;
+  if (!plan) {
+   get('planSetup').open = true;
+   get('planOrder').focus();
+   return;
+  }
+  const today = todayIndex();
+  const overdue = plan.assignments.findIndex(day=>day.date<readingToday() && firstUnread(day));
+  selected = today >= 0 ? today : overdue >= 0 ? overdue : currentIndex();
+  await render();
+  if (today < 0 && overdue < 0) {
+   get('planAssignment').focus();
+   return;
+  }
+  await openAssigned(firstUnread(activeDay()) || activeDay().keys[0]);
  });
  get('planListen').onclick = handle(async () => {
   const data = await corpus(), session = planSession;
@@ -157,8 +198,8 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, current
   if (!plan || confirm('Replace the active plan with this backup?')) await install(imported);
  });
  const saved = localStorage.getItem(storage);
- if (saved) void handle(async () => {
+ const restore = saved ? handle(async () => {
   await install(validateReadingPlan(JSON.parse(saved),await corpus(),AUDIO_SLOTS.map(([id])=>id)));
- })();
- return {mark};
+ })() : Promise.resolve();
+ return {mark,ready:restore};
 }

@@ -1,4 +1,4 @@
-const APP_VERSION='v0.98';
+const APP_VERSION='v0.99';
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
@@ -348,6 +348,10 @@ let touchX=null;$('studyView').addEventListener('touchstart',e=>touchX=e.changed
 window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
 (async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();audioPlayer=createRecordedAudio({books,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:['study','chronological'].includes(state.mode)?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,mode:()=>state.mode,
  currentVerse:()=>state.data&&({key:verseKey(),slug:state.slug,chapter:state.chapter}),
- openVerse:async (verse,mode)=>{setMode(mode,false);await selectBook(verse.slug,verse.chapter,verse.verse)},
+ openVerse:async (verse,mode)=>{
+  setMode(mode,false);
+  await selectBook(verse.slug,verse.chapter,verse.verse);
+  if(mode==='study' && verse.key===verseKey()) $('verseCard').scrollIntoView({block:'start'});
+ },
  playAssignment:(...args)=>audioPlayer.playAssignment(...args)});
- renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false)})();
+ renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);await readingDashboard.ready;$('openTodayReading').disabled=false})();

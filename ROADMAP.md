@@ -16,7 +16,7 @@ Light, dark, and system settings are available, with the reader's preference sav
 
 ## Chronological reading plans and progress tracking
 
-The independent NT chronology, fourth reading mode, dynamic daily assignments, local progress backups, catch-up scheduling, and recorded assignment playback are implemented. See the [chronology methodology](chronology/README.md).
+The independent NT chronology, fourth reading mode, dynamic daily assignments, local progress backups, catch-up scheduling, recorded assignment playback, and one-click access to today’s reading are implemented. See the [chronology methodology](chronology/README.md).
 
 Future work includes measured listening times where duration metadata is available, optional progress synchronization, and additional chronological corpora as the Old Testament work develops.
 
