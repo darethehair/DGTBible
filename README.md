@@ -15,7 +15,7 @@ Read directly in your browser or use its **Install app** or **Add to Home Screen
 - **SBLGNT** Greek base text, licensed under CC BY 4.0.
 - DGT English translation stored locally alongside each verse.
 - Linked Greek/transliteration/literal/DGT highlighting across the completed books, assisted by pinned STEPBible TAGNT word data.
-- Study, Chapter, and Compact reading modes with remembered layer preferences.
+- Study, Chapter, Compact, and Chronological reading modes with remembered layer preferences.
 - Light, dark, and system themes with a remembered preference.
 - Amber daggers beside selected textually disputed passages open manuscript notes in all three reading modes.
 - Direct verse lookup (`John 1:18`) and shareable URL hashes (`#John.1.18`).
@@ -29,6 +29,14 @@ Open **Recorded audio** and press **Play**. Study defaults to the displayed vers
 The player shows which verses are available for the selected narrator. It highlights the narrated verse, can scroll it into view, and remembers narrator, speed, and auto-scroll preferences. Unrecorded verses are skipped and counted. Playback requires an Ogg Opus-capable browser and a network connection for uncached recordings.
 
 The English female recordings for John 1 were generated with [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), developed by Kyutai. Recordings are served by the [DGTBible audio library](https://github.com/darethehair/DGTBible-Audio).
+
+## Chronological reading and plans
+
+**Chronological** shows the New Testament in approximate historical order, with event headings and verse references. Select a verse reference to study it in the original book. The app remembers where you were in the chronological sequence. Parallel Gospel accounts remain separate. See the [chronology methodology](chronology/README.md) for sources and disputed placements.
+
+Open **Reading plan** to create a canonical or chronological plan. Choose a start date and 30, 60, 90, 180, 365, or a custom number of days. The app balances daily assignments by DGT English word count. Reading and listening times are estimates. Progress is saved in this browser, and you can export or import a JSON backup.
+
+Mark individual verses or an assignment complete, review earlier days, or reschedule unread verses through a chosen completion date. With **Reading with audio**, the player queues the unread verses in assignment order and credits a verse after its recording finishes. Missing recordings remain unread. The plan and cached Scripture work offline.
 
 ## Translation method
 

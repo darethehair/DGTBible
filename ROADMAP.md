@@ -15,13 +15,10 @@ This is the shared roadmap for the maintainer, Codex, and ChatGPT. Consult it wh
 Light, dark, and system settings are available, with the reader's preference saved locally. Alignment highlighting, selected-word emphasis, notes, and accessible contrast remain design requirements across themes.
 
 ## Chronological reading plans and progress tracking
-- Add automated chronological-order reading plans, beginning with a **90-day New Testament plan** and leaving room for other durations later.
-- Divide the plan into dated daily portions and clearly show what must be read **today**, what is completed, and what remains to stay on schedule.
-- Let the reader mark a day's portion **complete** with a simple click or tap. Preserve progress locally so the static PWA works offline without an account.
-- Highlight the currently assigned reading portion in chapter/compact reading views so the user can read directly through the plan rather than merely seeing a checklist.
-- Show useful schedule status such as days completed, today's assignment, overdue portions, ahead/behind status, and the next reading.
-- Design progress data so a future optional sync/account layer could be added without changing the reading-plan model.
-- Future enhancement: **read-aloud / text-to-speech** for the assigned daily portion, with highlighting that follows the spoken text if practical.
+
+The independent NT chronology, fourth reading mode, dynamic daily assignments, local progress backups, catch-up scheduling, and recorded assignment playback are implemented. See the [chronology methodology](chronology/README.md).
+
+Future work includes measured listening times where duration metadata is available, optional progress synchronization, and additional chronological corpora as the Old Testament work develops.
 
 ## Greek word / lemma explorer
 - Keep hover as the lightweight Greek ↔ English alignment interaction.
@@ -37,7 +34,7 @@ Light, dark, and system settings are available, with the reader's preference sav
 - Plan a hybrid audio Bible with pregenerated verse recordings for slower devices and optional live neural TTS for faster devices.
 - Use PocketTTS as the initial English narration engine. Keep voice choice and pronunciation review part of the recording workflow, with corrections stored separately from the Scripture text.
 - Keep English male, English female, custom voice, and original-language Greek as separate narrator slots. Track the source text, voice, model, pronunciation dictionary, encoding, and audio checksum for each recording.
-- Preserve the planned read-aloud integration for chronological reading assignments, with synchronized highlighting where practical.
+- Expand recording availability independently and improve Greek pronunciation, narrator quality, and recording review.
 
 ## Long-term Old Testament expansion
 

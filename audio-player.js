@@ -70,7 +70,8 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
  const source=recordedAudioSource(base);
  let run=null,request=0,clipUrl='',mode='idle',current=null;
  let inventoryReady=false,coverageRequest=0,edited=false,retry=null,message='';
- let inputTimer;
+ let inputTimer, assignment;
+ const pendingAssignment = () => assignment?.verses.filter(verse=>!assignment.played.has(verse.key));
  const rates=[0.5,0.75,1,1.25,1.5,1.75,2];
  narrator.replaceChildren(...AUDIO_SLOTS.map(([id,label])=>new Option(label,id)));
  narrator.value=AUDIO_SLOTS.some(([id])=>id===localStorage.getItem('dgt-audio-narrator'))
@@ -97,7 +98,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   const tick=++coverageRequest,availability=element('audioAvailability');
   try{
    await refresh();
-   const selected=expandScriptureSelection(selections(),await loadScriptureIndex(),books);
+   const selected=pendingAssignment()??expandScriptureSelection(selections(),await loadScriptureIndex(),books);
    if(tick!==coverageRequest)return;
    const files=source.files(narrator.value);
    const count=selected.filter(verse=>files.has(verse.key)&&!source.isMissing(files.get(verse.key))).length;
@@ -262,22 +263,23 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
  }
  async function start(failed=null){
   cancel('Checking recordings…');
-  const tick=request;
+  const tick=request, sessionAssignment=assignment;
   mode='checking';
   render();
   try{
    if(!audio.canPlayType('audio/ogg; codecs="opus"'))throw new Error('This browser does not support Ogg Opus playback.');
-   const parsed=failed?null:selections();
+   const explicit=failed??pendingAssignment();
+   const parsed=explicit?null:selections();
    const [index]=await Promise.all([loadScriptureIndex(),refresh()]);
    if(tick!==request)return;
-   const selection=failed||expandScriptureSelection(parsed,index,books);
+   const selection=explicit??expandScriptureSelection(parsed,index,books);
    const files=source.files(narrator.value),queue=[],missing=new Map();
    for(const verse of selection){
     const file=files.get(verse.key);
     if(file&&!source.isMissing(file))queue.push({...verse,file});
     else missing.set(verse.key,verse);
    }
-   run={queue,missing,failed:new Map(),downloads:new Map(),prefetched:new Set(),position:0,turn:0,played:false};
+   run={queue,missing,failed:new Map(),downloads:new Map(),prefetched:new Set(),position:0,turn:0,played:false,assignment:sessionAssignment};
    void coverage();
    if(!queue.length){finish(run);return}
    await advance(0);
@@ -305,7 +307,15 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   if(retry)void retry();
   else if(run?.failed.size)void start([...run.failed.values()]);
  };
- audio.addEventListener('ended',()=>{if(run&&mode==='playing')void advance(run.position+1)});
+ audio.addEventListener('ended',()=>{
+  if(!run||mode!=='playing'||!current)return;
+  const session=run, verse=current, selected=session.assignment;
+  if(selected&&!selected.played.has(verse.key)){
+   selected.played.add(verse.key);
+   selected.onCompleted(verse);
+  }
+  if(run===session)void advance(session.position+1);
+ });
  audio.addEventListener('error',()=>{if(audio.error&&run)failClip(run,run.turn)});
  for(const event of ['timeupdate','durationchange'])audio.addEventListener(event,timeline);
  rate.onchange=()=>{
@@ -322,6 +332,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   void coverage();
  };
  passage.oninput=()=>{
+  assignment=null;
   edited=true;
   cancel();
   clearTimeout(inputTimer);
@@ -329,7 +340,9 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
  };
  function syncPassage(following=false){
   // Player-driven navigation keeps a manually entered range available for replay.
+  if(assignment&&(following||['checking','loading','playing','paused'].includes(mode)))return;
   if(following&&edited)return;
+  assignment=null;
   edited=false;
   const text=reference().text;
   if(passage.value===text)return;
@@ -354,5 +367,15 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
  setInterval(()=>{if(!dock.hidden&&panel.open&&!document.hidden)void coverage()},60000);
  launch.disabled=false;
  render();
- return {mark,syncPassage};
+ function playAssignment(verses, slot, onCompleted){
+  if(!verses.length)return;
+  assignment={verses,onCompleted,played:new Set()};
+  edited=true;
+  narrator.value=slot;
+  passage.value=`Reading assignment · ${verses.length} verses`;
+  dock.hidden=false;
+  panel.open=true;
+  void start();
+ }
+ return {mark,syncPassage,playAssignment};
 }

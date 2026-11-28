@@ -1,7 +1,7 @@
-const APP_VERSION='v0.96';
+const APP_VERSION='v0.97';
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
-let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer;
+let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
 const $=id=>document.getElementById(id);
 const layerDefaults={greek:true,translit:false,literal:false,dgt:true,notes:false};
 const layers={...layerDefaults,...JSON.parse(localStorage.getItem('dgt-layers')||'{}')};
@@ -52,13 +52,13 @@ async function loadChapter(ch,slug=state.slug,notes=editorialNotes){
  const data=await r.json();for(const v of data.verses||[]){const extra=notes[`${ch}:${v.v}`]||[];if(extra.length)v.notes=[...(v.notes||[]),...extra.filter(n=>!(v.notes||[]).includes(n))]}return data;
 }
 function scrollToVerse(id,toolbarClass,behavior='smooth'){const target=$(id);if(!target)return;const h=document.querySelector(toolbarClass)?.getBoundingClientRect().height||0;window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-h-12),behavior})}
-function setMode(mode){
+function setMode(mode,restore=true){
  const changed=state.mode!==mode;
- state.mode=mode;localStorage.setItem('dgt-mode',mode);$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';
+ state.mode=mode;localStorage.setItem('dgt-mode',mode);$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
- if(state.data){if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else renderStudy();audioPlayer?.mark();if(changed)audioPlayer?.syncPassage()}
+ if(state.data){if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
 }
-function saveLayers(){localStorage.setItem('dgt-layers',JSON.stringify(layers));renderChapter();audioPlayer?.mark()}
+function saveLayers(){localStorage.setItem('dgt-layers',JSON.stringify(layers));renderChapter();audioPlayer?.mark();readingDashboard?.mark()}
 function renderLayerControls(){document.querySelectorAll('[data-layer]').forEach(cb=>{cb.checked=!!layers[cb.dataset.layer];cb.onchange=()=>{layers[cb.dataset.layer]=cb.checked;saveLayers()}})}
 function clearAlignment(){document.querySelectorAll('.align-token.active').forEach(el=>el.classList.remove('active'))}
 function highlightAlignment(ids,sourceIsPhrase=false){clearAlignment();if(!ids?.length)return;document.querySelectorAll('.align-token').forEach(el=>{if(!sourceIsPhrase&&el.classList.contains('phrase-token'))return;const mine=(el.dataset.ids||'').split(',');if(mine.some(id=>ids.includes(id)))el.classList.add('active')})}
@@ -142,6 +142,86 @@ function renderChapter(){
   article.onmouseleave=()=>article.querySelectorAll('.align-token.active').forEach(x=>x.classList.remove('active'));
  });
 }
+let chronologyRender = 0;
+let visibleEvent;
+let chronologyEventIndex;
+const chronologyPositionKey = 'dgt-chronology-position';
+const verseKey = () => `${state.slug}/${state.chapter}/${state.verse}`;
+
+async function enterChronological(restore) {
+ const saved = restore && localStorage.getItem(chronologyPositionKey);
+ if (saved && saved !== verseKey()) {
+  const [slug, chapter, verse] = saved.split('/');
+  if (books.some(book => book.slug === slug)) {
+   await selectBook(slug, +chapter, +verse);
+   return;
+  }
+ }
+ await renderChronological();
+ audioPlayer?.mark();
+ readingDashboard?.mark();
+}
+
+async function renderChronological(following = false) {
+ const generation = ++chronologyRender;
+ const key = verseKey();
+ const active = () => state.mode === 'chronological' && generation === chronologyRender;
+ try {
+  const {events, eventByVerse} = await loadChronology(books);
+  const index = eventByVerse.get(key);
+  const event = events[index];
+  if (!active() || !event) return;
+  if (visibleEvent !== event.id) {
+   const chapters = new Map();
+   for (const {slug, chapter} of event.verses) {
+    const id = `${slug}/${chapter}`;
+    if (!chapters.has(id)) chapters.set(id, loadChapter(chapter, slug, {}));
+   }
+   const rows = new Map();
+   await Promise.all([...chapters].map(async ([id, request]) => {
+    for (const verse of (await request).verses) rows.set(`${id}/${verse.v}`, verse.dgt);
+   }));
+   if (!active()) return;
+   $('chronologyReading').innerHTML = event.verses.map(verse =>
+    `<div class="chronology-verse" id="chronology-${verse.key}"><span class="variant-number"><button type="button" class="compact-number" data-chronology-study="${verse.key}">${esc(verse.label)}</button>${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}</span> <span>${esc(rows.get(verse.key))}</span></div>`
+   ).join('');
+   visibleEvent = event.id;
+   $('chronologyHeading').textContent = event.title;
+   $('chronologyDate').textContent = event.date || '';
+   $('chronologyPosition').textContent = `${index+1} / ${events.length}`;
+   for (const suffix of ['', 'Bottom']) {
+    $('chronologyPrev'+suffix).disabled = index === 0;
+    $('chronologyNext'+suffix).disabled = index === events.length-1;
+   }
+  }
+  chronologyEventIndex = index;
+  localStorage.setItem(chronologyPositionKey, key);
+  if (!following) requestAnimationFrame(() => {
+   if (active()) scrollToVerse('chronology-'+key,'#chronologicalView .compact-toolbar','auto');
+  });
+ } catch (error) {
+  if (active()) $('status').textContent = error.message;
+ }
+}
+
+async function moveChronological(delta) {
+ const {events} = await loadChronology(books);
+ const target = events[chronologyEventIndex+delta]?.verses[0];
+ if (target) await selectBook(target.slug,target.chapter,target.verse);
+}
+for (const suffix of ['', 'Bottom']) {
+ $('chronologyPrev'+suffix).onclick = () => moveChronological(-1);
+ $('chronologyNext'+suffix).onclick = () => moveChronological(1);
+}
+$('chronologyReading').onclick = async event => {
+ const key = event.target.closest('[data-chronology-study]')?.dataset.chronologyStudy;
+ if (!key) return;
+ const [slug, chapter, verse] = key.split('/');
+ localStorage.setItem(chronologyPositionKey,key);
+ setMode('study');
+ await selectBook(slug,+chapter,+verse);
+};
+
 async function show(ch,v,push=true,scroll=true,{valid=()=>true,keepLookup=false,following=false,chapterData=null}={}){
  try{
   const sameChapter=state.data&&ch===state.chapter;
@@ -154,17 +234,19 @@ async function show(ch,v,push=true,scroll=true,{valid=()=>true,keepLookup=false,
   $('chapter').value=String(ch);$('chapterTitle').textContent=`${state.book} ${ch}`;
   renderGrid();
   if(state.mode==='study')renderStudy();
+  else if(state.mode==='chronological')await renderChronological(following);
   else if(!following||!sameChapter){
    if(state.mode==='chapter')renderChapter();else renderCompact();
   }
   audioPlayer?.mark();
+  readingDashboard?.mark();
   audioPlayer?.syncPassage(following);
   if(push&&location.hash!==hashRef())history.pushState(null,'',hashRef());
   else if(following)history.replaceState(null,'',hashRef());
   if(scroll){
    if(state.mode==='study')$('verseCard').scrollIntoView({behavior:'smooth',block:'start'});
    else if(state.mode==='chapter')requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'));
-   else requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'));
+   else if(state.mode==='compact')requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'));
   }
  }catch(e){if(valid())$('status').textContent=e.message}
 }
@@ -184,7 +266,7 @@ async function followRecording(verse,valid){
 function markRecording(verse,scroll){
  if(verse.slug!==state.slug||verse.chapter!==state.chapter)return;
  const id=state.mode==='study'?(verse.verse===state.verse?'verseCard':null)
-  :state.mode==='chapter'?'v'+verse.verse:'compact-v'+verse.verse;
+  :state.mode==='chapter'?'v'+verse.verse:state.mode==='chronological'?'chronology-'+verse.key:'compact-v'+verse.verse;
  const node=id&&$(id);
  if(!node)return;
  node.classList.add('audio-current');
@@ -192,7 +274,7 @@ function markRecording(verse,scroll){
  if(!scroll)return;
  requestAnimationFrame(()=>{
   if(!node.classList.contains('audio-current'))return;
-  const toolbar=state.mode==='chapter'?'.chapter-toolbar':state.mode==='compact'?'.compact-toolbar':null;
+  const toolbar=state.mode==='chapter'?'.chapter-toolbar':state.mode==='chronological'?'#chronologicalView .compact-toolbar':state.mode==='compact'?'.compact-toolbar':null;
   const top=toolbar?(document.querySelector(toolbar)?.offsetHeight||0)+12:12;
   const bounds=node.getBoundingClientRect();
   const bottom=window.innerHeight-$('audioDock').offsetHeight-12;
@@ -236,4 +318,8 @@ for(const id of ['prevChapterTop','prevChapterBottom','prevCompactChapterTop','p
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));applyTheme();document.addEventListener('keydown',e=>{if(state.mode!=='study'||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='ArrowLeft')moveVerse(-1);if(e.key==='ArrowRight')moveVerse(1)});
 let touchX=null;$('studyView').addEventListener('touchstart',e=>touchX=e.changedTouches[0].clientX,{passive:true});$('studyView').addEventListener('touchend',e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>70)moveVerse(dx>0?-1:1)},{passive:true});
 window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
-(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();audioPlayer=createRecordedAudio({books,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:state.mode==='study'?refText():`${state.book} ${state.chapter}`})});renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false)})();
+(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();audioPlayer=createRecordedAudio({books,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:['study','chronological'].includes(state.mode)?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,mode:()=>state.mode,
+ currentVerse:()=>state.data&&({key:verseKey(),slug:state.slug,chapter:state.chapter}),
+ openVerse:async (verse,mode)=>{setMode(mode,false);await selectBook(verse.slug,verse.chapter,verse.verse)},
+ playAssignment:(...args)=>audioPlayer.playAssignment(...args)});
+ renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false)})();

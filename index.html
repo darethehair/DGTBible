@@ -16,13 +16,46 @@
   <form id="refForm"><label for="ref">Verse lookup</label><div class="search"><input id="ref" value="John 1:1" autocomplete="off" spellcheck="false"><button>Go</button></div></form>
   <div class="selectors"><label>Book<select id="book"><option value="john">John</option><option value="1john">1 John</option></select></label><label>Chapter<select id="chapter"><option>1</option><option>2</option></select></label></div>
   <div class="view-controls">
-    <div class="mode-switch" aria-label="Reading mode"><button type="button" data-mode="study">Study</button><button type="button" data-mode="chapter">Chapter</button><button type="button" data-mode="compact">Compact</button></div>
+    <div class="mode-switch" aria-label="Reading mode"><button type="button" data-mode="study">Study</button><button type="button" data-mode="chapter">Chapter</button><button type="button" data-mode="compact">Compact</button><button type="button" data-mode="chronological">Chronological</button></div>
     <button id="openAudio" class="ghost audio-launch" type="button" aria-controls="audioDock" aria-expanded="false" disabled>Recorded audio</button>
     <label class="theme-control" for="themeSelect">Theme
       <select id="themeSelect" aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
     </label>
   </div>
 </section>
+<details id="readingPlan" class="plan-panel">
+ <summary>Reading plan</summary>
+ <p id="planMessage" role="status"></p>
+ <form id="planForm" class="plan-fields">
+  <label>Order <select id="planOrder"><option value="canonical">Canonical</option><option value="chronological">Chronological</option></select></label>
+  <label>Duration <select id="planDays"><option>30</option><option>60</option><option selected>90</option><option>180</option><option>365</option><option value="custom">Custom</option></select></label>
+  <label id="customDaysLabel" hidden>Days <input type="number" id="planCustomDays" min="1" max="7939" value="90"></label>
+  <label>Start <input id="planStart" type="date" required></label>
+  <label>Format <select id="planFormat"><option value="read">Reading only</option><option value="listen">Reading with audio</option></select></label>
+  <label>Narrator <select id="planNarrator"></select></label>
+  <button type="submit">Create plan</button>
+ </form>
+ <section id="planDashboard" hidden>
+  <h2 id="planTitle"></h2>
+  <progress id="planProgress" max="100" value="0" aria-label="Plan completion"></progress>
+  <p id="planTotals"></p>
+  <label>Assignment <select id="planAssignment"></select></label>
+  <button type="button" id="planToday">Today</button>
+  <p id="planDetail"></p>
+  <div class="plan-fields">
+   <button type="button" id="planRead">Begin / resume reading</button>
+   <button type="button" id="planListen">Listen to unread verses</button>
+   <button type="button" id="planComplete">Mark assignment complete</button>
+  </div>
+  <details id="planVerseDetails"><summary>Individual verse progress</summary><div id="planVerseList"></div></details>
+  <form id="planReschedule" class="plan-fields">
+   <label>Finish by <input id="planEnd" type="date" required></label>
+   <button type="submit">Reschedule unread verses</button>
+  </form>
+  <button type="button" id="planExport">Export progress</button>
+ </section>
+ <label class="plan-import">Import progress <input id="planImport" type="file" accept=".json,application/json"></label>
+</details>
 <section id="status" class="status"></section>
 <section id="studyView"><section id="verseCard" class="verse-card" hidden>
  <div class="verse-head"><div><span id="reference"></span><span class="badge">DGT</span></div><button id="copyLink" class="ghost">Copy link</button></div>
@@ -72,6 +105,19 @@
     <button id="nextCompactChapterBottom" type="button">Next chapter →</button>
   </nav>
 </section>
+<section id="chronologicalView" hidden>
+  <div class="compact-toolbar"><h2 id="chronologyHeading">Chronological reading</h2><span id="chronologyDate"></span></div>
+  <nav class="chapter-nav" aria-label="Chronological passages">
+    <button id="chronologyPrev" type="button" disabled>← Previous passage</button>
+    <span id="chronologyPosition"></span>
+    <button id="chronologyNext" type="button" disabled>Next passage →</button>
+  </nav>
+  <div id="chronologyReading" class="compact-reading"></div>
+  <nav class="chapter-nav chronology-bottom" aria-label="Chronological passages after reading">
+    <button id="chronologyPrevBottom" type="button" disabled>← Previous passage</button>
+    <button id="chronologyNextBottom" type="button" disabled>Next passage →</button>
+  </nav>
+</section>
 <section><h2 id="chapterTitle">John 1</h2><div id="verseGrid" class="verse-grid"></div></section>
 <section class="about"><h2>About this experiment</h2><p>DGTBible is an experimental original-language study Bible. The English DGT text is translated directly from Greek with AI assistance rather than revised from an existing English Bible. The embedded New Testament base text is the SBL Greek New Testament (SBLGNT), used under CC BY 4.0. Difficult readings are intended to be checked against modern critical editions and manuscript evidence.</p></section>
 </main>
@@ -107,6 +153,9 @@
  <audio id="recordedAudio" preload="none"></audio>
 </aside>
 <script src="references.js" defer></script>
+<script src="chronology.js" defer></script>
+<script src="reading-plans.js" defer></script>
+<script src="reading-dashboard.js" defer></script>
 <script src="audio-player.js" defer></script>
 <aside id="variant-note" class="variant-note" aria-labelledby="variant-title" tabindex="-1" hidden>
  <div class="variant-note-heading">

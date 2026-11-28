@@ -110,3 +110,27 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 .variant-note p{margin:.4rem 0}
 #variant-sources{display:flex;flex-wrap:wrap;gap:.2rem .8rem}
 #variant-sources a{color:var(--accent);font-weight:650}
+
+.mode-switch{flex-wrap:wrap}
+.chronology-verse{padding-block:.28rem;scroll-margin-top:5rem}
+.chronology-verse .compact-number{vertical-align:baseline}
+
+.plan-panel{margin:0 0 1rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.plan-panel summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.plan-panel [role=status]:empty{display:none}
+.plan-fields{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem;margin:.65rem 0}
+.plan-panel label{font-size:.85rem}
+.plan-fields label{display:grid;gap:.2rem}
+.plan-panel button,.plan-panel input,.plan-panel select{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.4rem;max-width:100%}
+.plan-panel button:not(:disabled){cursor:pointer;color:var(--accent)}
+.plan-panel button:disabled{opacity:.5}
+.plan-panel progress{width:100%;accent-color:var(--accent)}
+.plan-panel h2{font-size:1rem;margin-bottom:.3rem}
+.plan-panel p{font-size:.85rem;overflow-wrap:anywhere}
+.plan-import{display:block;margin-top:.65rem}
+#planVerseList{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.2rem;max-height:14rem;overflow:auto}
+.plan-current{box-shadow:inset 3px 0 0 var(--accent);border-radius:3px}
+.compact-verse.plan-current{outline:1px dotted var(--accent);outline-offset:2px}
+.chronology-verse.audio-current{outline:2px solid var(--accent);outline-offset:-2px;border-radius:5px}
+
+.chronology-bottom{grid-template-columns:1fr 1fr}
