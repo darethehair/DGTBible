@@ -1,4 +1,4 @@
-const APP_VERSION='v0.99';
+const APP_VERSION='v0.100';
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
@@ -353,5 +353,6 @@ window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;
   await selectBook(verse.slug,verse.chapter,verse.verse);
   if(mode==='study' && verse.key===verseKey()) $('verseCard').scrollIntoView({block:'start'});
  },
- playAssignment:(...args)=>audioPlayer.playAssignment(...args)});
+ playAssignment:(...args)=>audioPlayer.playAssignment(...args),
+ stopAssignment:()=>audioPlayer.stopAssignment()});
  renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);await readingDashboard.ready;$('openTodayReading').disabled=false})();

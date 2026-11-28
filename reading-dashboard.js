@@ -1,4 +1,4 @@
-function createReadingDashboard({books, openVerse, mode, playAssignment, currentVerse}) {
+function createReadingDashboard({books, openVerse, mode, playAssignment, stopAssignment, currentVerse}) {
  const get = id => document.getElementById(id);
  const storage = 'dgt-reading-plan-v1';
  const corpus = () => loadReadingCorpus(books);
@@ -175,12 +175,30 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, current
   await openAssigned(firstUnread(activeDay()) || activeDay().keys[0]);
  });
  get('planListen').onclick = handle(async () => {
-  const data = await corpus(), session = planSession;
+  const session = planSession, data = await corpus();
+  if (session !== planSession) return;
   const verses = activeDay().keys.filter(key=>!done.has(key)).map(key=>data.byKey.get(key));
   playAssignment(verses,plan.narrator,verse=>{ if (planSession===session && !done.has(verse.key)) update([verse.key]); });
  });
  get('planReschedule').onsubmit = handle(async () => {
   await install(rescheduleReading(plan,await corpus(),readingToday(),get('planEnd').value),true);
+ });
+ get('planRemove').onclick = handle(() => {
+  if (!plan || !confirm('Remove this reading plan and its progress from this browser? Export progress first if you want a backup.')) return;
+  localStorage.removeItem(storage);
+  planSession++;
+  plan = null;
+  selected = -1;
+  done.clear();
+  highlighted.clear();
+  stopAssignment();
+  get('planDashboard').hidden = true;
+  get('planVerseDetails').open = false;
+  get('planVerseList').replaceChildren();
+  get('planSetup').open = true;
+  mark();
+  setMessage('Reading plan removed.');
+  get('planOrder').focus();
  });
  get('planExport').onclick = () => {
   const href = URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));

@@ -377,5 +377,11 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   panel.open=true;
   void start();
  }
- return {mark,syncPassage,playAssignment};
+ function stopAssignment(){
+  if(!assignment)return;
+  assignment=null;
+  cancel('Reading plan playback stopped.');
+  syncPassage();
+ }
+ return {mark,syncPassage,playAssignment,stopAssignment};
 }
