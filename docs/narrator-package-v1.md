@@ -1,5 +1,7 @@
 # DGTBible personal narrator package v1
 
+This specification is licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0). Credit **DGTBible contributors** and link to this specification when reusing it. This license applies only to this specification.
+
 A personal narrator package is a single unencrypted ZIP32 archive. It contains a UTF-8 `manifest.json` at the root and one audio file per listed recording. ZIP entries may be stored or deflated. For already compressed audio, use stored entries. No account or external service is needed to import, store, export, or play a package.
 
 ## Manifest
