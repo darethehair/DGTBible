@@ -31,6 +31,8 @@ Future work includes measured listening times where duration metadata is availab
 
 ## Audio narration
 
+Offline audio downloads, storage management, and offline assignment playback are available. A future library inventory can publish per-file sizes and checksums for precise estimates and change detection with fewer requests.
+
 - Plan a hybrid audio Bible with pregenerated verse recordings for slower devices and optional live neural TTS for faster devices.
 - Use PocketTTS as the initial English narration engine. Keep voice choice and pronunciation review part of the recording workflow, with corrections stored separately from the Scripture text.
 - Keep English male, English female, custom voice, and original-language Greek as separate narrator slots. Track the source text, voice, model, pronunciation dictionary, encoding, and audio checksum for each recording.

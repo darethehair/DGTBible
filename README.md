@@ -30,6 +30,14 @@ The player shows which verses are available for the selected narrator. It highli
 
 All voices in DGTBible’s New Testament audio were generated with Kyutai’s [Pocket TTS](https://github.com/kyutai-labs/pocket-tts). The custom cloned voice was also created using Pocket TTS’s voice-cloning code. Recordings are served by the [DGTBible audio library](https://github.com/darethehair/DGTBible-Audio).
 
+## Offline audio
+
+Open **Offline audio** to save a chapter, book, today’s assignment, the next seven days, or a complete narrator. Choose a narrator and review the download size before confirming. Sizes are estimated from file-size samples when the library has no per-file size metadata. The app caches Scripture on installation and streams recordings on demand by default.
+
+Downloads stay in this browser across app updates. Pause or cancel at any time, and use **Resume** after reopening the app to continue an unfinished job. Removing a selection or narrator reclaims local storage. Playback automatically uses a saved recording when available and streams when online. Missing offline recordings stay unread in reading plans. The browser can evict local data, especially when space is low.
+
+**Refresh library** picks up new recordings and any available version metadata. **Check downloads for changes** compares the saved and online audio when the inventory lacks checksums. That check uses network data. **Update affected recordings** replaces only recordings identified as changed.
+
 ## Chronological reading and plans
 
 **Chronological** shows the New Testament in approximate historical order, with event headings and verse references. Use the timeline below each passage to jump between eras. Select a verse reference to study it in the original book. The app remembers where you were in the chronological sequence. Parallel Gospel accounts remain separate. See the [chronology methodology](chronology/README.md) for sources and disputed placements.

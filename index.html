@@ -24,6 +24,38 @@
     </label>
   </div>
 </section>
+<details id="offlineAudio" class="plan-panel offline-panel">
+ <summary>Offline audio</summary>
+ <div class="plan-fields">
+  <label>Narrator <select id="offlineNarrator"></select></label>
+  <label>Download <select id="offlineScope">
+   <option value="chapter">Chapter</option><option value="book">Book</option>
+   <option value="today">Today’s assignment</option><option value="week">Next seven days</option>
+   <option value="nt">Entire New Testament</option>
+  </select></label>
+  <label>Book <select id="offlineBook"></select></label>
+  <label>Chapter <select id="offlineChapter"></select></label>
+ </div>
+ <p id="offlineSelection"></p>
+ <p id="offlineQuota"></p>
+ <div class="plan-fields">
+  <button type="button" id="offlineDownload">Download selection</button>
+  <button type="button" id="offlineAudit">Check downloads for changes</button>
+  <button type="button" id="offlineUpdate">Update affected recordings</button>
+  <button type="button" id="offlineRefresh">Refresh library</button>
+  <button type="button" id="offlinePause">Pause</button>
+  <button type="button" id="offlineResume">Resume</button>
+  <button type="button" id="offlineCancel">Cancel download</button>
+ </div>
+ <progress id="offlineProgress" aria-label="Audio download progress" hidden></progress>
+ <p id="offlineMessage" role="status"></p>
+ <ul id="offlineTotals"></ul>
+ <div class="plan-fields">
+  <button type="button" id="offlineRemove">Remove selection</button>
+  <button type="button" id="offlineRemoveNarrator">Remove narrator</button>
+  <button type="button" id="offlineRemoveAll">Remove all offline audio</button>
+ </div>
+</details>
 <details id="readingPlan" class="plan-panel">
  <summary>Reading plans</summary>
  <p id="planMessage" role="status"></p>
@@ -169,7 +201,9 @@
 <script src="chronology.js" defer></script>
 <script src="reading-plans.js" defer></script>
 <script src="reading-dashboard.js" defer></script>
+<script src="audio-storage.js" defer></script>
 <script src="audio-player.js" defer></script>
+<script src="offline-audio.js" defer></script>
 <aside id="variant-note" class="variant-note" aria-labelledby="variant-title" tabindex="-1" hidden>
  <div class="variant-note-heading">
   <strong id="variant-title"></strong>

@@ -1,4 +1,4 @@
-const APP_VERSION='v0.100';
+const APP_VERSION='v0.101';
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
@@ -346,7 +346,7 @@ for(const id of ['prevChapterTop','prevChapterBottom','prevCompactChapterTop','p
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));applyTheme();document.addEventListener('keydown',e=>{if(state.mode!=='study'||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='ArrowLeft')moveVerse(-1);if(e.key==='ArrowRight')moveVerse(1)});
 let touchX=null;$('studyView').addEventListener('touchstart',e=>touchX=e.changedTouches[0].clientX,{passive:true});$('studyView').addEventListener('touchend',e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>70)moveVerse(dx>0?-1:1)},{passive:true});
 window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
-(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();audioPlayer=createRecordedAudio({books,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:['study','chronological'].includes(state.mode)?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,mode:()=>state.mode,
+(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();const audioSource=recordedAudioSource(AUDIO_BASE);audioPlayer=createRecordedAudio({books,source:audioSource,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:['study','chronological'].includes(state.mode)?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,mode:()=>state.mode,
  currentVerse:()=>state.data&&({key:verseKey(),slug:state.slug,chapter:state.chapter}),
  openVerse:async (verse,mode)=>{
   setMode(mode,false);
@@ -355,4 +355,6 @@ window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;
  },
  playAssignment:(...args)=>audioPlayer.playAssignment(...args),
  stopAssignment:()=>audioPlayer.stopAssignment()});
- renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);await readingDashboard.ready;$('openTodayReading').disabled=false})();
+ renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);await readingDashboard.ready;
+ createOfflineAudioManager({source:audioSource,books,reference:()=>state,assignmentKeys:readingDashboard.assignmentKeys});
+ $('openTodayReading').disabled=false})();

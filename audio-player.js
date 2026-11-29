@@ -1,6 +1,6 @@
 const AUDIO_BASE='https://darethehair.github.io/DGTBible-Audio/dgt-audio-24k/';
 const AUDIO_SLOTS=[
- ['01','English male'],['02','English female'],['03','Custom voice'],['04','Original Greek'],
+ ['01','English male'],['02','English female'],['03','Custom voice'],['04','Greek transliteration'],
 ];
 
 function audioTimeout(pending,ms=15000){
@@ -8,19 +8,40 @@ function audioTimeout(pending,ms=15000){
  return ()=>clearTimeout(timer);
 }
 
-function recordedAudioSource(base){
+const AUDIO_BOOKS={matt:'matthew','1cor':'1corinthians','2cor':'2corinthians',rom:'romans',gal:'galatians',
+ eph:'ephesians',phil:'philippians',col:'colossians','1thess':'1thessalonians','2thess':'2thessalonians',
+ '1tim':'1timothy','2tim':'2timothy',phlm:'philemon',heb:'hebrews',jas:'james','1pet':'1peter',
+ '2pet':'2peter',rev:'revelation'};
+
+function recordedAudioSource(base,storage=offlineAudioStore(base)){
  const slots=new Map(),missing=new Map();
+ let metadata={}, online=true;
  let inventoryId,checked=0,refreshing;
- function refresh(){
+ function refresh(force=false){
   if(refreshing)return refreshing;
-  if(Date.now()-checked<30000)return Promise.resolve();
+  if(!force&&Date.now()-checked<30000)return Promise.resolve();
   const controller=new AbortController(),cancelTimeout=audioTimeout(controller);
   refreshing=(async()=>{
-   const response=await fetch(`${base}availability.json?t=${Math.floor(Date.now()/60000)}`,
-    {cache:'no-store',signal:controller.signal});
-   if(!response.ok)throw new Error('The audio library could not be reached.');
-   const data=await response.json();
-   if(data.version!==1||!Array.isArray(data.files))throw new Error('The audio library inventory is unavailable.');
+   let data;
+   try{
+    if(!navigator.onLine)throw new Error('Offline');
+    const response=await fetch(`${base}availability.json?t=${Math.floor(Date.now()/60000)}`,
+     {cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw new Error('The audio library could not be reached.');
+    data=await response.json();
+    if(data.version!==1||!Array.isArray(data.files))throw new Error('The audio library inventory is unavailable.');
+    online=true;
+    void storage.catalog(data).catch(()=>{});
+   }catch(error){
+    online=false;
+    data=await storage.catalog().catch(()=>null);
+    if(!data){
+     const local=await storage.entries().catch(()=>new Map());
+     if(!local.size)throw error;
+     data={files:[...local.keys()]};
+    }
+   }
+   metadata=data.metadata||{};
    const id=JSON.stringify(data.files);
    if(id!==inventoryId){
     slots.clear();missing.clear();
@@ -29,7 +50,8 @@ function recordedAudioSource(base){
      const match=file.match(/^slot-(0[1-4])\/([\p{L}\p{N} _-]+)\/(\d{3})\/(\d{3})\.opus$/u);
      if(!match)continue;
      const [,slot,book,chapter,verse]=match;
-     const key=`${book.toLowerCase().replace(/[^a-z0-9]/g,'')}/${Number(chapter)}/${Number(verse)}`;
+     const normalized=book.toLowerCase().replace(/[^a-z0-9]/g,'');
+     const key=`${AUDIO_BOOKS[normalized]||normalized}/${Number(chapter)}/${Number(verse)}`;
      if(!slots.has(slot))slots.set(slot,new Map());
      slots.get(slot).set(key,file);
     }
@@ -46,10 +68,13 @@ function recordedAudioSource(base){
   return false;
  }
  async function recording(file,controller){
+  const local=await storage.recording(file).catch(()=>null);
+  if(local)return {kind:'ready',blob:local};
+  if(!navigator.onLine)return {kind:'offline'};
   if(isMissing(file))return {kind:'missing'};
   const cancelTimeout=audioTimeout(controller);
   try{
-   const response=await fetch(base+file.split('/').map(encodeURIComponent).join('/'),{signal:controller.signal});
+   const response=await fetch(storage.url(file),{signal:controller.signal});
    if(response.status===404||response.status===410){
     missing.set(file,Date.now()+120000);
     return {kind:'missing'};
@@ -59,15 +84,17 @@ function recordedAudioSource(base){
   finally{cancelTimeout()}
   return {kind:'temporary'};
  }
- return {refresh,recording,isMissing,files:slot=>slots.get(slot)||new Map()};
+ return {refresh,recording,isMissing,files:slot=>slots.get(slot)||new Map(),storage,
+  metadata:file=>metadata[file],online:()=>online};
+
 }
 
-function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
+function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=recordedAudioSource(base)}){
  const element=id=>document.getElementById(id);
  const launch=element('openAudio'),dock=element('audioDock'),panel=element('audioPanel');
  const passage=element('audioPassage'),narrator=element('audioNarrator'),rate=element('audioRate');
  const autoScroll=element('audioScroll'),audio=element('recordedAudio'),play=element('audioPlay');
- const source=recordedAudioSource(base);
+
  let run=null,request=0,clipUrl='',mode='idle',current=null;
  let inventoryReady=false,coverageRequest=0,edited=false,retry=null,message='';
  let inputTimer, assignment;
@@ -86,7 +113,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   const {slug}=reference();
   return scriptureSelection(passage.value,books,slug);
  }
- async function refresh(){
+ async function refresh(force=false){
   await source.refresh();
   inventoryReady=true;
   for(const [id,label] of AUDIO_SLOTS){
@@ -102,7 +129,12 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
    if(tick!==coverageRequest)return;
    const files=source.files(narrator.value);
    const count=selected.filter(verse=>files.has(verse.key)&&!source.isMissing(files.get(verse.key))).length;
-   availability.textContent=`${count.toLocaleString()} of ${selected.length.toLocaleString()} verses recorded`;
+   if(!source.online()||!navigator.onLine){
+    const local=await source.storage.entries().catch(()=>new Map());
+    if(tick!==coverageRequest)return;
+    const available=selected.filter(verse=>local.has(files.get(verse.key))).length;
+    availability.textContent=`${available.toLocaleString()} of ${selected.length.toLocaleString()} verses available offline`;
+   }else availability.textContent=`${count.toLocaleString()} of ${selected.length.toLocaleString()} verses recorded`;
   }catch(error){
    if(tick===coverageRequest)availability.textContent=inventoryReady?error.message:'Audio availability is temporarily unavailable. Try Play to retry.';
   }
@@ -136,6 +168,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   const active=!!run&&['playing','paused','loading'].includes(mode);
   const suffix=[];
   if(run?.missing.size)suffix.push(`Skipped ${run.missing.size.toLocaleString()} missing (${describe([...run.missing.values()])}).`);
+  if(run?.offline.size)suffix.push(`${run.offline.size.toLocaleString()} unavailable offline.`);
   if(run?.failed.size)suffix.push(`${run.failed.size} temporary ${run.failed.size===1?'failure':'failures'} (${describe([...run.failed.values()])}).`);
   element('audioStatus').textContent=[message,...suffix].filter(Boolean).join(' ');
   element('audioSummary').textContent=current?`${current.label} · ${run.position+1}/${run.queue.length}${mode==='paused'?' · Paused':''}`:'';
@@ -244,6 +277,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
     if(run!==session||session.turn!==turn)return;
    }
    if(clip.kind==='missing'){session.missing.set(verse.key,verse);continue}
+   if(clip.kind==='offline'){session.offline.set(verse.key,verse);continue}
    if(clip.kind==='temporary'){session.failed.set(verse.key,verse);continue}
    session.failed.delete(verse.key);
    current=verse;
@@ -273,13 +307,16 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
    const [index]=await Promise.all([loadScriptureIndex(),refresh()]);
    if(tick!==request)return;
    const selection=explicit??expandScriptureSelection(parsed,index,books);
-   const files=source.files(narrator.value),queue=[],missing=new Map();
+   const files=source.files(narrator.value),queue=[],missing=new Map(),offline=new Map();
+   const local=!navigator.onLine?await source.storage.entries().catch(()=>new Map()):null;
+   if(tick!==request)return;
    for(const verse of selection){
     const file=files.get(verse.key);
-    if(file&&!source.isMissing(file))queue.push({...verse,file});
+    if(local&&!local.has(file))offline.set(verse.key,verse);
+    else if(file&&!source.isMissing(file))queue.push({...verse,file});
     else missing.set(verse.key,verse);
    }
-   run={queue,missing,failed:new Map(),downloads:new Map(),prefetched:new Set(),position:0,turn:0,played:false,assignment:sessionAssignment};
+   run={queue,missing,offline,failed:new Map(),downloads:new Map(),prefetched:new Set(),position:0,turn:0,played:false,assignment:sessionAssignment};
    void coverage();
    if(!queue.length){finish(run);return}
    await advance(0);
@@ -364,6 +401,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE}){
   if(mode==='idle')dock.hidden=true;
  };
  new ResizeObserver(()=>document.body.style.setProperty('--audio-dock-height',dock.offsetHeight+'px')).observe(dock);
+ document.addEventListener('offline-audio-changed',()=>{if(!dock.hidden&&panel.open)void coverage()});
  setInterval(()=>{if(!dock.hidden&&panel.open&&!document.hidden)void coverage()},60000);
  launch.disabled=false;
  render();

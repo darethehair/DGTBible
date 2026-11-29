@@ -219,5 +219,9 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, stopAss
  const restore = saved ? handle(async () => {
   await install(validateReadingPlan(JSON.parse(saved),await corpus(),AUDIO_SLOTS.map(([id])=>id)));
  })() : Promise.resolve();
- return {mark,ready:restore};
+ function assignmentKeys(days){
+  const start=readingToday(), end=readingDate(start,days);
+  return plan?.assignments.filter(day=>day.date>=start&&day.date<end).flatMap(day=>day.keys)||[];
+ }
+ return {mark,ready:restore,assignmentKeys};
 }
