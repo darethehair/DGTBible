@@ -17,7 +17,7 @@ Read directly in your browser or use its **Install app** or **Add to Home Screen
 - Linked Greek/transliteration/literal/DGT highlighting across the completed books, assisted by pinned STEPBible TAGNT word data.
 - Study, Chapter, Compact, and Chronological reading modes with remembered layer preferences.
 - Light, dark, and system themes with a remembered preference.
-- Amber daggers beside selected textually disputed passages open manuscript notes in all three reading modes.
+- Amber daggers beside selected textually disputed passages open manuscript notes in all four reading modes.
 - Direct verse lookup (`John 1:18`) and shareable URL hashes (`#John.1.18`).
 - Offline cache through a service worker; core Scripture and alignment data are local and do not depend on STEPBible at runtime.
 - GitHub Pages workflow included.
@@ -28,7 +28,7 @@ Open **Recorded audio** and press **Play**. Study defaults to the displayed vers
 
 The player shows which verses are available for the selected narrator. It highlights the narrated verse, can scroll it into view, and remembers narrator, speed, and auto-scroll preferences. Unrecorded verses are skipped and counted. Playback requires an Ogg Opus-capable browser and a network connection for uncached recordings.
 
-All voices in DGTBible’s New Testament audio were generated with Kyutai’s [Pocket TTS](https://github.com/kyutai-labs/pocket-tts). The custom cloned voice was also created using Pocket TTS’s voice-cloning code. Recordings are served by the [DGTBible audio library](https://github.com/darethehair/DGTBible-Audio).
+All voices in DGTBible’s New Testament audio were generated with Kyutai’s [Pocket TTS](https://github.com/kyutai-labs/pocket-tts). The custom cloned voice was also created using Pocket TTS’s voice-cloning code. The [DGTBible-Audio repository](https://github.com/darethehair/DGTBible-Audio) hosts the New Testament recordings and lists optional narrator ZIP downloads.
 
 ## Offline audio
 
