@@ -94,7 +94,7 @@ function rescheduleReading(plan, corpus, today, end) {
 
 function validateReadingPlan(plan, corpus, narrators) {
  if (plan?.version !== 1 || !['canonical','chronological'].includes(plan.order)
-     || typeof plan.listening !== 'boolean' || !narrators.includes(plan.narrator)
+     || typeof plan.listening !== 'boolean' || !(narrators.includes(plan.narrator) || /^personal-[a-z0-9][a-z0-9-]{0,62}$/.test(plan.narrator))
      || !Array.isArray(plan.assignments) || !Array.isArray(plan.completed))
   throw new Error('This file is not a supported reading plan.');
  readingDate(plan.start);

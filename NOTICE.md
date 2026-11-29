@@ -38,3 +38,7 @@ Pinned mirror revision:
 The preserved John 1–2 source snapshot is stored under `data/sources/`. DGTBible does not fetch STEPBible at runtime.
 
 The displayed Greek remains SBLGNT. Where TAGNT's NA-based main line differs from SBLGNT, DGTBible aligns the auxiliary word data to the SBLGNT wording rather than replacing the displayed text.
+
+## ZIP packages
+
+Personal narrator import and export use [zip.js 2.8.11](https://github.com/gildas-lormeau/zip.js), distributed under its [BSD license](vendor/zip-LICENSE.txt).

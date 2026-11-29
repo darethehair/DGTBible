@@ -1,8 +1,4 @@
 const OFFLINE_JOB='dgt-offline-audio-job-v1';
-const OFFLINE_SLOTS=[
- ['01','English male · Paul'],['02','English female · Anna'],
- ['03','Custom voice · Darren'],['04','Experimental Greek transliteration'],
-];
 const audioSize=bytes=>bytes<1024*1024?`${Math.ceil(bytes/1024).toLocaleString()} KiB`:
  `${(bytes/1024/1024).toLocaleString(undefined,{maximumFractionDigits:1})} MiB`;
 const audioPath=/^slot-(0[1-4])\/[A-Za-z0-9 _-]+\/\d{3}\/\d{3}\.opus$/;
@@ -42,12 +38,12 @@ function createOfflineAudioManager({source,books,reference,assignmentKeys}) {
   el('offlineRemoveAll').disabled=busy||!local.size;
  }
  function totals(){
-  el('offlineTotals').replaceChildren(...OFFLINE_SLOTS.map(([id,label])=>{
+  el('offlineTotals').replaceChildren(...HOSTED_NARRATORS.map(({id,name,speaker})=>{
    const files=[...local.keys()].filter(file=>file.startsWith(`slot-${id}/`));
    const total=source.files(id).size, count=files.length;
    const status=count===0?'Not downloaded':total&&count===total?'Complete':'Partial';
    const li=document.createElement('li');
-   li.textContent=`${label} · ${status} · ${count.toLocaleString()}/${total.toLocaleString()} · ${audioSize(bytes(files))}`;
+   li.textContent=`${name}${speaker?' · '+speaker:''} · ${status} · ${count.toLocaleString()}/${total.toLocaleString()} · ${audioSize(bytes(files))}`;
    return li;
   }));
  }
@@ -260,7 +256,7 @@ function createOfflineAudioManager({source,books,reference,assignmentKeys}) {
   });
   else await action();
  }
- slot.replaceChildren(...OFFLINE_SLOTS.map(([id,label])=>new Option(label,id)));
+ slot.replaceChildren(...HOSTED_NARRATORS.map(({id,name,speaker})=>new Option(speaker?`${name} · ${speaker}`:name,id)));
  slot.value=localStorage.getItem('dgt-audio-narrator')||'02';
  book.replaceChildren(...books.map(({slug,name})=>new Option(name,slug)));
  panel.ontoggle=handle(async()=>{

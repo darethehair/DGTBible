@@ -1,8 +1,4 @@
 const AUDIO_BASE='https://darethehair.github.io/DGTBible-Audio/dgt-audio-24k/';
-const AUDIO_SLOTS=[
- ['01','English male'],['02','English female'],['03','Custom voice'],['04','Greek transliteration'],
-];
-
 function audioTimeout(pending,ms=15000){
  const timer=setTimeout(()=>pending.abort(),ms);
  return ()=>clearTimeout(timer);
@@ -13,8 +9,9 @@ const AUDIO_BOOKS={matt:'matthew','1cor':'1corinthians','2cor':'2corinthians',ro
  '1tim':'1timothy','2tim':'2timothy',phlm:'philemon',heb:'hebrews',jas:'james','1pet':'1peter',
  '2pet':'2peter',rev:'revelation'};
 
-function recordedAudioSource(base,storage=offlineAudioStore(base)){
- const slots=new Map(),missing=new Map();
+function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
+ const slots=new Map(),missing=new Map(), personalFiles=new Map();
+ const personalPrefix='personal:';
  let metadata={}, online=true;
  let inventoryId,checked=0,refreshing;
  function refresh(force=false){
@@ -67,7 +64,18 @@ function recordedAudioSource(base,storage=offlineAudioStore(base)){
   missing.delete(file);
   return false;
  }
+ async function prepare(id){
+  if(!PERSONAL_ID.test(id))return refresh();
+  if(!registry.get(id))throw new Error('This personal narrator is unavailable on this device. Import its audio package to listen.');
+  const keys=await registry.keys(id);
+  personalFiles.set(id,new Map(keys.map(key=>[key,`${personalPrefix}${id}:${key}`])));
+ }
  async function recording(file,controller){
+  if(file.startsWith(personalPrefix)){
+   const [,id,key]=file.split(':');
+   const record=await registry.recording(id,key).catch(()=>null);
+   return record?.blob?{kind:'ready',blob:record.blob}:{kind:'missing'};
+  }
   const local=await storage.recording(file).catch(()=>null);
   if(local)return {kind:'ready',blob:local};
   if(!navigator.onLine)return {kind:'offline'};
@@ -84,12 +92,12 @@ function recordedAudioSource(base,storage=offlineAudioStore(base)){
   finally{cancelTimeout()}
   return {kind:'temporary'};
  }
- return {refresh,recording,isMissing,files:slot=>slots.get(slot)||new Map(),storage,
+ return {refresh,prepare,recording,isMissing,files:slot=>personalFiles.get(slot)||slots.get(slot)||new Map(),storage,
   metadata:file=>metadata[file],online:()=>online};
 
 }
 
-function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=recordedAudioSource(base)}){
+function createRecordedAudio({books,reader,reference,source,registry}){
  const element=id=>document.getElementById(id);
  const launch=element('openAudio'),dock=element('audioDock'),panel=element('audioPanel');
  const passage=element('audioPassage'),narrator=element('audioNarrator'),rate=element('audioRate');
@@ -100,9 +108,18 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=reco
  let inputTimer, assignment;
  const pendingAssignment = () => assignment?.verses.filter(verse=>!assignment.played.has(verse.key));
  const rates=[0.5,0.75,1,1.25,1.5,1.75,2];
- narrator.replaceChildren(...AUDIO_SLOTS.map(([id,label])=>new Option(label,id)));
- narrator.value=AUDIO_SLOTS.some(([id])=>id===localStorage.getItem('dgt-audio-narrator'))
-  ?localStorage.getItem('dgt-audio-narrator'):'02';
+ function narratorOptions(){
+  const preferred=narrator.value||localStorage.getItem('dgt-audio-narrator');
+  narrator.replaceChildren(...registry.list().map(({id,name})=>new Option(name,id)));
+  narrator.value=registry.get(preferred)?preferred:'02';
+ }
+ narratorOptions();
+ document.addEventListener('narrators-changed',()=>{
+  const previous=narrator.value;
+  narratorOptions();
+  if(previous!==narrator.value){assignment=null;cancel();syncPassage()}
+  if(!dock.hidden&&panel.open)void coverage();
+ });
  rate.replaceChildren(...rates.map(value=>new Option(value+'×',value)));
  rate.value=rates.includes(Number(localStorage.getItem('dgt-audio-rate')))?localStorage.getItem('dgt-audio-rate'):'1';
  autoScroll.checked=localStorage.getItem('dgt-audio-scroll')!=='off';
@@ -113,12 +130,13 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=reco
   const {slug}=reference();
   return scriptureSelection(passage.value,books,slug);
  }
- async function refresh(force=false){
-  await source.refresh();
+ async function refresh(){
+  await source.prepare(narrator.value);
   inventoryReady=true;
-  for(const [id,label] of AUDIO_SLOTS){
+  for(const {id,name} of registry.list()){
    const count=source.files(id).size;
-   narrator.querySelector(`[value="${id}"]`).textContent=`${label} · ${count?count.toLocaleString()+' recorded':'empty'}`;
+   const option=[...narrator.options].find(item=>item.value===id);
+   if(option)option.textContent=count?`${name} · ${count.toLocaleString()} recorded`:name;
   }
  }
  async function coverage(){
@@ -129,7 +147,8 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=reco
    if(tick!==coverageRequest)return;
    const files=source.files(narrator.value);
    const count=selected.filter(verse=>files.has(verse.key)&&!source.isMissing(files.get(verse.key))).length;
-   if(!source.online()||!navigator.onLine){
+   if(PERSONAL_ID.test(narrator.value))availability.textContent=`${count.toLocaleString()} of ${selected.length.toLocaleString()} verses saved locally`;
+   else if(!source.online()||!navigator.onLine){
     const local=await source.storage.entries().catch(()=>new Map());
     if(tick!==coverageRequest)return;
     const available=selected.filter(verse=>local.has(files.get(verse.key))).length;
@@ -301,14 +320,15 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=reco
   mode='checking';
   render();
   try{
-   if(!audio.canPlayType('audio/ogg; codecs="opus"'))throw new Error('This browser does not support Ogg Opus playback.');
+   const format=AUDIO_FORMATS[registry.get(narrator.value)?.format];
+   if(!format||!audio.canPlayType(format.mime))throw new Error('This browser does not support the selected narrator’s audio format.');
    const explicit=failed??pendingAssignment();
    const parsed=explicit?null:selections();
    const [index]=await Promise.all([loadScriptureIndex(),refresh()]);
    if(tick!==request)return;
    const selection=explicit??expandScriptureSelection(parsed,index,books);
    const files=source.files(narrator.value),queue=[],missing=new Map(),offline=new Map();
-   const local=!navigator.onLine?await source.storage.entries().catch(()=>new Map()):null;
+   const local=!navigator.onLine&&!PERSONAL_ID.test(narrator.value)?await source.storage.entries().catch(()=>new Map()):null;
    if(tick!==request)return;
    for(const verse of selection){
     const file=files.get(verse.key);
@@ -407,6 +427,7 @@ function createRecordedAudio({books,reader,reference,base=AUDIO_BASE,source=reco
  render();
  function playAssignment(verses, slot, onCompleted){
   if(!verses.length)return;
+  if(!registry.get(slot))throw new Error('The plan’s narrator is unavailable on this device. Import its audio package.');
   assignment={verses,onCompleted,played:new Set()};
   edited=true;
   narrator.value=slot;

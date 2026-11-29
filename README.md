@@ -38,6 +38,8 @@ Downloads stay in this browser across app updates. Pause or cancel at any time, 
 
 **Refresh library** picks up new recordings and any available version metadata. **Check downloads for changes** compares the saved and online audio when the inventory lacks checksums. That check uses network data. **Update affected recordings** replaces only recordings identified as changed.
 
+Under **Offline audio → Personal narrators**, import, export, or remove a local narrator ZIP. Personal narrators appear in the audio player and reading plan settings. See the [open package format](docs/narrator-package-v1.md) for compatibility, validation and generator export.
+
 ## Chronological reading and plans
 
 **Chronological** shows the New Testament in approximate historical order, with event headings and verse references. Use the timeline below each passage to jump between eras. Select a verse reference to study it in the original book. The app remembers where you were in the chronological sequence. Parallel Gospel accounts remain separate. See the [chronology methodology](chronology/README.md) for sources and disputed placements.

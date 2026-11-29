@@ -1,4 +1,4 @@
-function createReadingDashboard({books, openVerse, mode, playAssignment, stopAssignment, currentVerse}) {
+function createReadingDashboard({books, openVerse, mode, playAssignment, stopAssignment, currentVerse, registry}) {
  const get = id => document.getElementById(id);
  const storage = 'dgt-reading-plan-v1';
  const corpus = () => loadReadingCorpus(books);
@@ -94,6 +94,8 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, stopAss
   get('planDetail').textContent = `${assignmentLabels(day.keys,data)} · ${remaining.length} of ${day.keys.length} verses remaining · about ${Math.ceil(words/220)} min reading · about ${Math.ceil(words/150)} min listening (estimate)`;
   get('planComplete').disabled = !remaining.length;
   get('planListen').hidden = !plan.listening;
+  get('activePlanNarratorLabel').hidden = !plan.listening;
+  if(get('activePlanNarrator').value!==plan.narrator)narratorOptions();
   get('planListen').disabled = !remaining.length;
   highlighted = new Set(day.keys);
   mark();
@@ -128,8 +130,24 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, stopAss
 
  get('planStart').value = readingToday();
  get('planDays').onchange = () => { get('customDaysLabel').hidden = get('planDays').value !== 'custom'; };
- get('planNarrator').replaceChildren(...AUDIO_SLOTS.map(([id,label])=>new Option(label,id)));
- get('planNarrator').value = localStorage.getItem('dgt-audio-narrator') || '02';
+ function narratorOptions(){
+  const select=get('planNarrator'), preferred=select.value||localStorage.getItem('dgt-audio-narrator');
+  select.replaceChildren(...registry.list().map(({id,name})=>new Option(name,id)));
+  select.value=registry.get(preferred)?preferred:'02';
+  const current=get('activePlanNarrator');
+  current.replaceChildren(...registry.list().map(({id,name})=>new Option(name,id)));
+  if(plan&&!registry.get(plan.narrator))current.append(new Option('Unavailable on this device',plan.narrator));
+  if(plan)current.value=plan.narrator;
+ }
+ narratorOptions();
+ document.addEventListener('narrators-changed',narratorOptions);
+ get('activePlanNarrator').onchange=handle(()=>{
+  const chosen=get('activePlanNarrator').value;
+  if(!plan||!registry.get(chosen))return;
+  stopAssignment();
+  plan.narrator=chosen;
+  save();
+ });
  get('planForm').onsubmit = handle(async () => {
   if (plan && !confirm('Replace the active plan and its progress? Export it first to keep a backup.')) return;
   const input = get('planDays').value;
@@ -212,12 +230,12 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, stopAss
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
-  const imported = validateReadingPlan(JSON.parse(await file.text()),await corpus(),AUDIO_SLOTS.map(([id])=>id));
+  const imported = validateReadingPlan(JSON.parse(await file.text()),await corpus(),HOSTED_NARRATORS.map(({id})=>id));
   if (!plan || confirm('Replace the active plan with this backup?')) await install(imported);
  });
  const saved = localStorage.getItem(storage);
  const restore = saved ? handle(async () => {
-  await install(validateReadingPlan(JSON.parse(saved),await corpus(),AUDIO_SLOTS.map(([id])=>id)));
+  await install(validateReadingPlan(JSON.parse(saved),await corpus(),HOSTED_NARRATORS.map(({id})=>id)));
  })() : Promise.resolve();
  function assignmentKeys(days){
   const start=readingToday(), end=readingDate(start,days);

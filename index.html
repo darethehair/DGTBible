@@ -55,6 +55,20 @@
   <button type="button" id="offlineRemoveNarrator">Remove narrator</button>
   <button type="button" id="offlineRemoveAll">Remove all offline audio</button>
  </div>
+ <details class="personal-audio">
+  <summary>Personal narrators</summary>
+  <div class="plan-fields">
+   <label>Import narrator ZIP <input id="personalImport" type="file" accept=".zip,application/zip"></label>
+   <label><span><input id="personalReplace" type="checkbox"> Replace different recordings with matching references</span></label>
+  </div>
+  <div class="plan-fields">
+   <label>Personal narrator <select id="personalNarrator"></select></label>
+   <button id="personalExport" type="button">Export narrator ZIP</button>
+   <button id="personalRemove" type="button">Remove personal narrator</button>
+  </div>
+  <progress id="personalAudioProgress" aria-label="Personal audio package progress" hidden></progress>
+  <p id="personalAudioStatus" role="status"></p>
+ </details>
 </details>
 <details id="readingPlan" class="plan-panel">
  <summary>Reading plans</summary>
@@ -79,6 +93,7 @@
   <label>Assignment <select id="planAssignment"></select></label>
   <button type="button" id="planToday">Today</button>
   <p id="planDetail"></p>
+  <label id="activePlanNarratorLabel">Plan narrator <select id="activePlanNarrator"></select></label>
   <div class="plan-fields">
    <button type="button" id="planRead">Read from start</button>
    <button type="button" id="planResume">Resume reading</button>
@@ -201,9 +216,12 @@
 <script src="chronology.js" defer></script>
 <script src="reading-plans.js" defer></script>
 <script src="reading-dashboard.js" defer></script>
+<script src="narrator-registry.js" defer></script>
 <script src="audio-storage.js" defer></script>
 <script src="audio-player.js" defer></script>
 <script src="offline-audio.js" defer></script>
+<script src="vendor/zip-native.min.js" defer></script>
+<script src="narrator-packages.js" defer></script>
 <aside id="variant-note" class="variant-note" aria-labelledby="variant-title" tabindex="-1" hidden>
  <div class="variant-note-heading">
   <strong id="variant-title"></strong>
