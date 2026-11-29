@@ -64,6 +64,13 @@ The complete New Testament is available as a reading and study edition. The [rev
 
 DGT is an independently produced study translation with AI assistance. It has no formal peer review as a critical edition.
 
+## Licensing
+
+- **Original DGTBible app code** is available under the [MIT License](LICENSE).
+- **Original DGT English translation, notes, and project documentation** are available under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0). Credit **DGTBible contributors** and link to this project when reusing them. The narrator ZIP specification carries the same license.
+- **Third-party material** retains its own terms. See [source notices](NOTICE.md) for SBLGNT, STEPBible TAGNT, and zip.js.
+- **Hosted audio recordings** have separate terms in the [DGTBible-Audio repository](https://github.com/darethehair/DGTBible-Audio#licensing).
+
 ## Data validation
 
 GitHub Actions validates the generated New Testament data before deployment. The checks include chapter/verse coverage, alignment reconstruction, source-ID integrity, semantic alignment sanity, structural hover breadth, and corpus-level checks for suspicious missing or overly broad links.
