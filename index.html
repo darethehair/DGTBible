@@ -7,7 +7,9 @@
 (()=>{try{const saved=localStorage.getItem('dgt-theme')||'system';const dark=saved==='dark'||(saved==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.themePreference=saved}catch{}})();
 </script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css"><title>DGTBible</title>
+<link rel="stylesheet" href="style.css"><title>DGTBible</title><style>html[data-width="wide"] body>main{max-width:min(100%,max(900px,80vw))}html[data-width="full"] body>main{max-width:none}html[data-width="wide"] body>header{padding-inline:max(1rem,min(10vw,calc((100% - 900px)/2)))}html[data-width="full"] body>header{padding-inline:1.2rem}html[data-width="wide"] .audio-panel{max-width:min(100%,max(690px,80vw))}html[data-width="full"] .audio-panel{max-width:100%}</style><script>
+(()=>{const key='dgt-width', root=document.documentElement;let width='standard';try{width=localStorage.getItem(key)||width}catch{};if(!['standard','wide','full'].includes(width))width='standard';root.dataset.width=width;document.addEventListener('DOMContentLoaded',()=>{const select=document.getElementById('widthSelect');select.value=width;select.addEventListener('change',()=>{root.dataset.width=select.value;try{localStorage.setItem(key,select.value)}catch{}})})})();
+</script>
 </head>
 <body>
 <header><div class="brand"><div class="mark">DGT</div><div><div class="title-row"><h1>DGTBible</h1><span id="appVersion" class="app-version"></span></div><p>Direct translation from the biblical languages</p></div></div></header>
@@ -19,6 +21,7 @@
     <div class="mode-switch" aria-label="Reading mode"><button type="button" data-mode="study">Study</button><button type="button" data-mode="chapter">Chapter</button><button type="button" data-mode="compact">Compact</button><button type="button" data-mode="chronological">Chronological</button></div>
     <button id="openTodayReading" class="ghost audio-launch" type="button" aria-controls="readingPlan" disabled>Today’s reading</button>
     <button id="openAudio" class="ghost audio-launch" type="button" aria-controls="audioDock" aria-expanded="false" disabled>Recorded audio</button>
+    <label class="theme-control" for="widthSelect">Width <select id="widthSelect"><option value="standard">Standard</option><option value="wide">Wide</option><option value="full">Full</option></select></label>
     <label class="theme-control" for="themeSelect">Theme
       <select id="themeSelect" aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
     </label>
