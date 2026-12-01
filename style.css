@@ -147,3 +147,5 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 .word-picking :is(.align-token,.unaligned-token){cursor:crosshair} #wordPick[aria-pressed="true"]{background:var(--accent);color:var(--paper)} #wordChoices{display:flex;flex-wrap:wrap;gap:.4rem} #wordResults li{padding:.5rem 0;border-bottom:1px solid var(--line)} #wordResults li p{margin:.25rem 0} #wordResults a{color:var(--accent)}
 
 #wordResults mark{background:#f2df9b;color:#292214;border-radius:2px;font-weight:650;padding:0 .06em}html[data-theme="dark"] #wordResults mark{background:#69552c;color:#fff3cb}#wordResults .word-result-greek{font:1.12rem/1.5 Georgia,serif}#wordResults .word-result-roman{font-style:italic;color:var(--muted)}
+
+#wordResults{list-style:none;padding:0;margin:.5rem 0}#wordShown{color:var(--muted);font-size:.8rem}#wordShown:empty{display:none}

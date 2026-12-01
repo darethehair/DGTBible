@@ -69,14 +69,15 @@
    li.append(a,document.createTextNode(n>1?' ('+n+' occurrences)':''),p);results.append(li);if(match&&match.mode!=="english")void originalResult(li,p,i,slug,ch,v,match);
   }
   more.hidden=offset>=rows.length;
+  panel.querySelector('#wordShown').textContent=rows.length?'Showing '+offset.toLocaleString()+' of '+rows.length.toLocaleString()+' matching verses.':'';
  }
  function showRows(found,label,mode,key){
   activeMatch={mode,key};
-  rows=found||[];offset=0;results.replaceChildren();status.textContent=label+' — '+rows.reduce((sum,r)=>sum+r[1],0)+' occurrences in '+rows.length+' verses.';appendPage();
+  rows=found||[];offset=0;results.replaceChildren();panel.querySelector('#wordShown').textContent='';status.textContent=label+' — '+rows.reduce((sum,r)=>sum+r[1],0)+' occurrences in '+rows.length+' verses.';appendPage();
  }
  async function search(){
   const generation=++searchGeneration, raw=query.value.trim(), mode=kind.value;
-  choices.replaceChildren();results.replaceChildren();more.hidden=true;rows=[];offset=0;
+  choices.replaceChildren();results.replaceChildren();panel.querySelector('#wordShown').textContent='';more.hidden=true;rows=[];offset=0;
   if(!raw){status.textContent='Enter a word or lexical ID.';return}
   status.textContent='Loading concordance…';
   try {
@@ -120,7 +121,7 @@
  more.onclick=appendPage;
  back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
  function setPicking(on){picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
- pick.onclick=()=>{setPicking(!picking);if(picking){++searchGeneration;rows=[];offset=0;results.replaceChildren();choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
+ pick.onclick=()=>{setPicking(!picking);if(picking){++searchGeneration;rows=[];offset=0;results.replaceChildren();panel.querySelector('#wordShown').textContent='';choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
  // Explicit picking leaves ordinary hover and tap unchanged.
  function useToken(el){
