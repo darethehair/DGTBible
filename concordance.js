@@ -5,13 +5,58 @@
  const status=panel.querySelector('#wordStatus'), choices=panel.querySelector('#wordChoices'), results=panel.querySelector('#wordResults'), more=panel.querySelector('#wordMore'), back=panel.querySelector('#wordBack');
  const pick=panel.querySelector("#wordPick"), hint=panel.querySelector("#wordPickHint");
  let picking=false;
+ let activeMatch=null;
+ const chapters=new Map();
  let indexPromise, searchGeneration=0, rows=[], offset=0, origin=null, catalog=null;
  const norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ').trim();
  const word=s=>norm(s).match(/[^\W\d_]+/u); // Unicode token extraction uses the explicit letter class below.
  const tokens=s=>norm(s).match(/\p{L}+(?:[’']\p{L}+)*/gu)||[];
  function load(){
-  if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==1)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
+  if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==2)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
   return indexPromise;
+ }
+ function highlightText(node,text,key){
+  let last=0;
+  for(const m of text.matchAll(/\p{L}[\p{L}\p{M}]*(?:[’'][\p{L}\p{M}]+)*/gu)){
+   node.append(document.createTextNode(text.slice(last,m.index)));
+   if(tokens(m[0]).includes(key)){const mark=document.createElement('mark');mark.textContent=m[0];node.append(mark)}
+   else node.append(document.createTextNode(m[0]));
+   last=m.index+m[0].length;
+  }
+  node.append(document.createTextNode(text.slice(last)));
+ }
+ function renderAlignedResult(node,items,matched){
+  for(const [i,item] of items.entries()){
+   if(matched(i,item)){const mark=document.createElement('mark');mark.textContent=item.text;node.append(mark)}
+   else node.append(document.createTextNode(item.text));
+   node.append(document.createTextNode(item.after||''));
+  }
+ }
+ function getChapter(slug,ch){
+  const key=slug+'/'+ch;
+  if(!chapters.has(key))chapters.set(key,fetch('data/'+slug+'/'+String(ch).padStart(2,'0')+'.json').then(r=>{if(!r.ok)throw Error('Chapter unavailable');return r.json()}).catch(e=>{chapters.delete(key);throw e}));
+  return chapters.get(key);
+ }
+ async function originalResult(li,p,i,slug,ch,v,match){
+  try{
+   const verse=(await getChapter(slug,ch)).verses.find(x=>x.v===v);
+   if(!li.isConnected||!verse)return;
+   const a=verse.alignment||{}, greek=a.greek||[], roman=a.translit||[];
+   const ids=new Set(), positions=new Set(match.mode==='lexical'?(catalog.lexicalPositions[i]?.[match.key]||[]):[]);
+   if(match.mode==='roman')for(const item of roman)if(tokens(item.text).includes(match.key))for(const id of item.ids||[])ids.add(id);
+   if(match.mode==='greek')greek.forEach((item,n)=>{if(tokens(item.text).includes(match.key))positions.add(n)});
+   greek.forEach((item,n)=>{if(positions.has(n))for(const id of item.ids||[])ids.add(id)});
+   const g=document.createElement('p');g.className='word-result-greek';g.lang='grc';
+   if(greek.length)renderAlignedResult(g,greek,(n,item)=>positions.has(n)||(item.ids||[]).some(id=>ids.has(id)));
+   else if(match.mode==='greek')highlightText(g,verse.greek,match.key);
+   else g.textContent=verse.greek;
+   li.insertBefore(g,p);
+   if(match.mode==='roman'&&roman.length){const r=document.createElement('p');r.className='word-result-roman';renderAlignedResult(r,roman,(_,item)=>tokens(item.text).includes(match.key));li.insertBefore(r,p)}
+   // Do not infer English links from glosses or broad phrase spans.
+   if(a.dgt?.length&&a.dgt.map(x=>x.text+(x.after||'')).join('')===verse.dgt){
+    p.replaceChildren();renderAlignedResult(p,a.dgt,(_,item)=>(item.ids||[]).some(id=>ids.has(id)));
+   }
+  }catch(e){if(li.isConnected){const note=document.createElement('small');note.textContent=' Original-language highlighting unavailable offline.';li.append(note)}}
  }
  function appendPage(){
   const end=Math.min(offset+40,rows.length);
@@ -20,12 +65,13 @@
    const li=document.createElement('li'), a=document.createElement('a');
    a.href='#'+slug+'.'+ch+'.'+v;a.textContent=(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;
    a.addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(!origin)origin={slug:state.slug,ch:state.chapter,v:state.verse,mode:state.mode};back.hidden=false;setMode('study',false);await selectBook(slug,ch,v);document.getElementById('verseCard').scrollIntoView({block:'start'})});
-   const p=document.createElement('p');p.textContent=text;
-   li.append(a,document.createTextNode(n>1?' ('+n+' occurrences)':''),p);results.append(li);
+   const p=document.createElement('p');const match=activeMatch;if(match?.mode==='english')highlightText(p,text,match.key);else p.textContent=text;
+   li.append(a,document.createTextNode(n>1?' ('+n+' occurrences)':''),p);results.append(li);if(match&&match.mode!=="english")void originalResult(li,p,i,slug,ch,v,match);
   }
   more.hidden=offset>=rows.length;
  }
- function showRows(found,label){
+ function showRows(found,label,mode,key){
+  activeMatch={mode,key};
   rows=found||[];offset=0;results.replaceChildren();status.textContent=label+' — '+rows.reduce((sum,r)=>sum+r[1],0)+' occurrences in '+rows.length+' verses.';appendPage();
  }
  async function search(){
@@ -42,7 +88,7 @@
      const ids=[...new Set([...(d.greekIds[key]||[]),...(d.romanIds[key]||[])])];
      for(const [k,label] of options){const b=document.createElement("button");b.type="button";b.textContent=label+" ("+d.indexes[k][parts[0]].length+" verses)";b.onclick=()=>{kind.value=k;void search()};choices.append(b)}
      if(ids.length){const b=document.createElement("button");b.type="button";b.textContent="Related Greek inflections";b.onclick=()=>{kind.value="lexical";void search()};choices.append(b)}
-     if(options.length){const [k,label]=options[0];showRows(d.indexes[k][parts[0]],raw+" · "+label);return}
+     if(options.length){const [k,label]=options[0];showRows(d.indexes[k][parts[0]],raw+" · "+label,k,parts[0]);return}
      if(ids.length){kind.value="lexical";void search();return}
     }
     if(/^G\d{1,4}[A-Z]?$/i.test(raw)){kind.value="lexical";void search();return}
@@ -50,7 +96,7 @@
    }
    if(mode!=='lexical'){
     if(parts.length!==1){status.textContent='Enter one word at a time.';return}
-    const found=Object.hasOwn(d.indexes[mode],parts[0])?d.indexes[mode][parts[0]]:[];showRows(found,raw);
+    const found=Object.hasOwn(d.indexes[mode],parts[0])?d.indexes[mode][parts[0]]:[];showRows(found,raw,mode,parts[0]);
     if(!found.length){const b=document.createElement("button");b.type="button";b.textContent="Try all word types";b.onclick=()=>{kind.value="auto";void search()};choices.append(b)}
     if((mode==="greek"||mode==="roman")&&(d.greekIds[key]?.length||d.romanIds[key]?.length)){const b=document.createElement("button");b.type="button";b.textContent="Find related Greek inflections";b.onclick=()=>{kind.value="lexical";void search()};choices.append(b)}
     return;
@@ -64,9 +110,9 @@
    for(const id of ids){
     const info=d.lexical[id],button=document.createElement('button');button.type='button';
     button.textContent=id+' · '+info.forms.slice(0,3).join(', ')+' — '+info.glosses.join(', ');
-    button.onclick=()=>{showRows(d.indexes.lexical[id],id);status.textContent+=detail};choices.append(button);
+    button.onclick=()=>{showRows(d.indexes.lexical[id],id,"lexical",id);status.textContent+=detail};choices.append(button);
    }
-   if(ids.length===1){showRows(d.indexes.lexical[ids[0]],ids[0]);status.textContent+=detail}
+   if(ids.length===1){showRows(d.indexes.lexical[ids[0]],ids[0],"lexical",ids[0]);status.textContent+=detail}
    else status.textContent='Choose a lexical identifier; distinct identifiers are not automatically merged.'+detail;
   }catch(e){if(generation===searchGeneration)status.textContent=e.message}
  }

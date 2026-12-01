@@ -27,6 +27,7 @@ def build():
     lexical_names = defaultdict(Counter)
     lexical_glosses = defaultdict(Counter)
     coverage = Counter()
+    lexical_positions = {}
     forms_to_ids = defaultdict(set)
     roman_to_ids = defaultdict(set)
     def add(kind, key, ref, spelling):
@@ -67,11 +68,12 @@ def build():
                     coverage["unmatched_verses"] += 1
                     continue
                 coverage["matched_verses"] += 1
-                for a, b in zip(source, greek):
+                for pos, (a, b) in enumerate(zip(source, greek)):
                     code = a.get("strongs", "")
                     if a.get("synthetic") or not isinstance(code, str) or not re.fullmatch(r"G\d{4}[A-Za-z]?", code):
                         continue
                     coverage["lexical_tokens"] += 1
+                    lexical_positions.setdefault(ri, {}).setdefault(code, []).append(pos)
                     add("lexical", code, ri, b["text"])
                     lexical_names[code][b["text"]] += 1
                     if a.get("gloss"):
@@ -82,7 +84,7 @@ def build():
     if len(refs) < 7900:
         raise ValueError(f"Incomplete NT corpus: {len(refs)} verses")
     output = {
-        "schema":1, "refs":refs, "coverage":dict(coverage),
+        "schema":2, "lexicalPositions":lexical_positions, "refs":refs, "coverage":dict(coverage),
         "indexes": {k:{w:[[i,len(xs)] for i,xs in rows.items()] for w,rows in idx.items()} for k,idx in indexes.items()},
         "lexical": {code:{"forms":[w for w,n in counts.most_common(8)],
                           "glosses":[w for w,n in lexical_glosses[code].most_common(4)]}
