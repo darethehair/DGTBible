@@ -334,11 +334,16 @@
     if(!legend.children.length)legend.textContent='No enabled verb markings in this passage.';
     return;
    }
+   const group=document.createElement('div');group.className='grammar-legend-group';
+   const title=document.createElement('strong');
+   title.append(helpWord(({pos:'Word type',case:'Case',tense:'Tense',voice:'Voice',mood:'Mood',number:'Number',gender:'Gender'})[mode]),document.createTextNode(': '));
+   group.append(title);
    for(const [key,label] of Object.entries(palettes[mode])){
     if(!used.has(key))continue;
-    const span=document.createElement('span');span.textContent=label;grammarColor(span,key,mode);legend.append(span);
+    const span=helpWord(label);grammarColor(span,key,mode);group.append(span);
    }
-   if(!used.size)legend.textContent='No verified matching grammar categories in this passage. Enable Greek or transliteration to see colours.';
+   if(!used.size){const note=document.createElement('span');note.textContent='No verified matching grammar categories in this passage. Enable Greek or transliteration to see colours.';group.append(note)}
+   legend.append(group);
   }catch(e){if(gen===overlayGeneration)legend.textContent='Grammar overlay unavailable: '+e.message}
  }
  const savedGrammar=localStorage.getItem('dgt-grammar-overlay')||'off';
