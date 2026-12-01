@@ -28,6 +28,8 @@ def build():
     lexical_glosses = defaultdict(Counter)
     coverage = Counter()
     lexical_positions = {}
+    morphology = {}
+    morph_counts = Counter()
     forms_to_ids = defaultdict(set)
     roman_to_ids = defaultdict(set)
     def add(kind, key, ref, spelling):
@@ -74,6 +76,10 @@ def build():
                         continue
                     coverage["lexical_tokens"] += 1
                     lexical_positions.setdefault(ri, {}).setdefault(code, []).append(pos)
+                    morph = a.get("morph", "")
+                    morphology.setdefault(ri, {})[pos] = [code, morph, a.get("gloss", "")]
+                    if morph:
+                        morph_counts[morph] += 1
                     add("lexical", code, ri, b["text"])
                     lexical_names[code][b["text"]] += 1
                     if a.get("gloss"):
@@ -84,7 +90,7 @@ def build():
     if len(refs) < 7900:
         raise ValueError(f"Incomplete NT corpus: {len(refs)} verses")
     output = {
-        "schema":2, "lexicalPositions":lexical_positions, "refs":refs, "coverage":dict(coverage),
+        "schema":3, "morphology":morphology, "lexicalPositions":lexical_positions, "refs":refs, "coverage":dict(coverage),
         "indexes": {k:{w:[[i,len(xs)] for i,xs in rows.items()] for w,rows in idx.items()} for k,idx in indexes.items()},
         "lexical": {code:{"forms":[w for w,n in counts.most_common(8)],
                           "glosses":[w for w,n in lexical_glosses[code].most_common(4)]}
@@ -95,6 +101,7 @@ def build():
     assert "love" in output["indexes"]["english"]
     assert "αγαπη" in output["indexes"]["greek"]
     assert "G0026" in output["indexes"]["lexical"]
+    print(f"Morphology: {sum(morph_counts.values())} tagged tokens; {len(morph_counts)} distinct codes")
     print(f"Concordance: {len(refs)} verses; {dict(coverage)}")
     return output
 

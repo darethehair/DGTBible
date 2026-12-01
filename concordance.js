@@ -5,6 +5,8 @@
  const status=panel.querySelector('#wordStatus'), choices=panel.querySelector('#wordChoices'), results=panel.querySelector('#wordResults'), more=panel.querySelector('#wordMore'), back=panel.querySelector('#wordBack');
  const pick=panel.querySelector("#wordPick"), hint=panel.querySelector("#wordPickHint");
  let picking=false;
+ const details=panel.querySelector("#wordDetails");
+ let selectionGeneration=0;
  let activeMatch=null;
  const chapters=new Map();
  let indexPromise, searchGeneration=0, rows=[], offset=0, origin=null, catalog=null;
@@ -12,8 +14,62 @@
  const word=s=>norm(s).match(/[^\W\d_]+/u); // Unicode token extraction uses the explicit letter class below.
  const tokens=s=>norm(s).match(/\p{L}+(?:[’']\p{L}+)*/gu)||[];
  function load(){
-  if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==2)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
+  if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==3)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
   return indexPromise;
+ }
+ function describeMorph(raw){
+  const parts=String(raw||'').split('-'), pos=parts[0];
+  const types={V:'Verb',N:'Noun',A:'Adjective',T:'Article',P:'Personal pronoun',R:'Relative pronoun',D:'Demonstrative pronoun',I:'Interrogative pronoun',X:'Indefinite pronoun',F:'Reflexive pronoun',S:'Possessive pronoun',C:'Reciprocal pronoun',ADV:'Adverb',CONJ:'Conjunction',PREP:'Preposition',PRT:'Particle',COND:'Conditional particle',HEB:'Hebrew word',ARAM:'Aramaic word',INJ:'Interjection'};
+  const tense={P:'Present',I:'Imperfect',F:'Future',A:'Aorist',R:'Perfect',L:'Pluperfect',X:'Unspecified'};
+  const voice={A:'Active',M:'Middle',P:'Passive',E:'Middle/passive',D:'Middle deponent',O:'Passive deponent',N:'Middle/passive deponent'};
+  const mood={I:'Indicative',S:'Subjunctive',O:'Optative',M:'Imperative',N:'Infinitive',P:'Participle'};
+  const cases={N:'Nominative',G:'Genitive',D:'Dative',A:'Accusative',V:'Vocative'};
+  const nums={S:'Singular',P:'Plural'}, genders={M:'Masculine',F:'Feminine',N:'Neuter'};
+  const out=types[pos]?[types[pos]]:[];
+  const cng=s=>{if(/^[NGDAV][SP][MFN]?$/.test(s)){out.push(cases[s[0]],nums[s[1]]);if(s[2])out.push(genders[s[2]]);return true}return false};
+  if(pos==='V'){
+   const m=parts[1]||'';
+   if(m.length===3&&tense[m[0]]&&voice[m[1]]&&mood[m[2]]){
+    out.push(tense[m[0]],voice[m[1]],mood[m[2]]);
+    const tail=parts[2]||'';
+    if(/^[123][SP]$/.test(tail))out.push(({1:'First',2:'Second',3:'Third'})[tail[0]]+' person',nums[tail[1]]);
+    else cng(tail);
+   }
+  }else if(['N','A','T','P','R','D','I','X','F','S','C'].includes(pos)){
+   const s=parts[1]||'';
+   if(!cng(s)&&/^[123][NGDAV][SP][MFN]?$/.test(s)){out.push(({1:'First',2:'Second',3:'Third'})[s[0]]+' person');cng(s.slice(1))}
+  }
+  return out.join(' · ');
+ }
+ function clearDetails(){++selectionGeneration;details.replaceChildren();details.hidden=true}
+ async function showDetails(slug,ch,v,sourceIds){
+  const gen=++selectionGeneration;details.replaceChildren();details.hidden=false;
+  details.textContent='Loading word information…';
+  try{
+   const [d,chapter]=await Promise.all([load(),getChapter(slug,ch)]);
+   if(gen!==selectionGeneration)return;
+   const i=d.refs.findIndex(r=>r[0]===slug&&r[1]===ch&&r[2]===v);
+   const verse=chapter.verses.find(x=>x.v===v),a=verse?.alignment||{};
+   details.replaceChildren();
+   const heading=document.createElement('strong');heading.textContent='Selected word · '+(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;details.append(heading);
+   let count=0;
+   for(const [pos,item] of (a.greek||[]).entries()){
+    if(!(item.ids||[]).some(id=>sourceIds.includes(id)))continue;
+    const m=d.morphology[i]?.[pos], line=document.createElement('div');line.className='word-detail-entry';
+    const title=document.createElement('strong');title.textContent=item.text;
+    const roman=(a.translit||[]).filter(r=>(r.ids||[]).some(id=>(item.ids||[]).includes(id))).map(r=>r.text).join(' ');
+    if(roman)title.textContent+=' ('+roman+')';
+    line.append(title);
+    if(m){
+     const [code,raw,gloss]=m;
+     const info=document.createElement('p');info.textContent=code+(gloss?' — '+gloss:'');line.append(info);
+     const gram=document.createElement('p');gram.textContent=(describeMorph(raw)||'Grammar not decoded')+(raw?' ['+raw+']':'');line.append(gram);
+     const b=document.createElement('button');b.type='button';b.textContent='Find all '+code+' forms';b.onclick=()=>{query.value=code;kind.value='lexical';void search()};line.append(b);
+    }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info)}
+    details.append(line);count++;
+   }
+   if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';details.append(p)}
+  }catch(e){if(gen===selectionGeneration)details.textContent='Word information unavailable: '+e.message}
  }
  function highlightText(node,text,key){
   let last=0;
@@ -117,11 +173,11 @@
    else status.textContent='Choose a lexical identifier; distinct identifiers are not automatically merged.'+detail;
   }catch(e){if(generation===searchGeneration)status.textContent=e.message}
  }
- form.addEventListener('submit',e=>{e.preventDefault();void search()});
+ form.addEventListener('submit',e=>{e.preventDefault();clearDetails();void search()});
  more.onclick=appendPage;
  back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
  function setPicking(on){picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
- pick.onclick=()=>{setPicking(!picking);if(picking){++searchGeneration;rows=[];offset=0;results.replaceChildren();panel.querySelector('#wordShown').textContent='';choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
+ pick.onclick=()=>{setPicking(!picking);if(picking){clearDetails();++searchGeneration;rows=[];offset=0;results.replaceChildren();panel.querySelector('#wordShown').textContent='';choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
  // Explicit picking leaves ordinary hover and tap unchanged.
  function useToken(el){
@@ -131,7 +187,7 @@
   const words=tokens(el.textContent);if(words.length!==1)return false;
   const verseEl=el.closest(".chapter-verse");const vn=verseEl?Number(verseEl.id.slice(1)):state.verse;
   origin={slug:state.slug,ch:state.chapter,v:vn||state.verse,mode:state.mode};back.hidden=false;
-  setPicking(false);query.value=el.textContent.trim();panel.open=true;panel.scrollIntoView({block:'start'});void search();return true;
+  setPicking(false);void showDetails(state.slug,state.chapter,vn||state.verse,el.classList.contains("phrase-token")?[]:(el.dataset.ids||"").split(",").filter(Boolean));query.value=el.textContent.trim();panel.open=true;panel.scrollIntoView({block:'start'});void search();return true;
  }
  document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()});
  document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='w'){const el=document.activeElement.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()}});

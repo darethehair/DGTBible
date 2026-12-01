@@ -149,3 +149,5 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 #wordResults mark{background:#f2df9b;color:#292214;border-radius:2px;font-weight:650;padding:0 .06em}html[data-theme="dark"] #wordResults mark{background:#69552c;color:#fff3cb}#wordResults .word-result-greek{font:1.12rem/1.5 Georgia,serif}#wordResults .word-result-roman{font-style:italic;color:var(--muted)}
 
 #wordResults{list-style:none;padding:0;margin:.5rem 0}#wordShown{color:var(--muted);font-size:.8rem}#wordShown:empty{display:none}
+
+#wordDetails{margin:.65rem 0;padding:.75rem;border:1px solid var(--line);border-radius:8px;background:var(--bg)}#wordDetails[hidden]{display:none}.word-detail-entry{padding:.5rem 0}.word-detail-entry+.word-detail-entry{border-top:1px solid var(--line)}.word-detail-entry p{margin:.25rem 0}.word-detail-entry strong{font-size:1.08rem}
