@@ -1,0 +1,101 @@
+"""Build a derived, read-only NT concordance from protected chapter files.
+
+Exact surface indexes do not depend on lexical metadata. Strong's identifiers
+are admitted only when the entire source verse agrees token-for-token with
+the authored Greek alignment; synthetic tokens and missing IDs are excluded.
+"""
+import json
+import re
+import unicodedata
+from collections import defaultdict, Counter
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+def normalize(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s.casefold())
+                   if not unicodedata.category(c).startswith("M"))
+def words(s):
+    return re.findall(r"[^\W\d_]+(?:[’'][^\W\d_]+)*", normalize(s), re.UNICODE)
+def form(s):
+    return "".join(words(s))
+def build():
+    books = read(ROOT / "data/books.json")["books"]
+    refs, indexes = [], {k: defaultdict(dict) for k in ("english","greek","roman","lexical")}
+    lexical_names = defaultdict(Counter)
+    lexical_glosses = defaultdict(Counter)
+    coverage = Counter()
+    forms_to_ids = defaultdict(set)
+    roman_to_ids = defaultdict(set)
+    def add(kind, key, ref, spelling):
+        if key:
+            bucket = indexes[kind][key]
+            bucket.setdefault(ref, []).append(spelling)
+    for book in books:
+        slug = book["slug"]
+        directory = ROOT / "data" / slug
+        for chapter in read(directory / "manifest.json")["chapters"]:
+            ch = int(chapter["chapter"])
+            fn = chapter.get("file", f"{ch:02}.json")
+            sources = {}
+            for p in sorted((ROOT / "data/sources").glob(f"step-{slug}-{ch:02}*.json")):
+                for v in read(p)["verses"]:
+                    vn = int(v["verse"])
+                    if vn in sources:
+                        raise ValueError(f"Duplicate source verse {slug} {ch}:{vn}")
+                    sources[vn] = v["words"]
+            for v in read(directory / fn)["verses"]:
+                vn = int(v["v"])
+                ri = len(refs)
+                refs.append([slug, ch, vn, v["dgt"]])
+                for w in words(v["dgt"]):
+                    add("english", w, ri, w)
+                greek = v.get("alignment", {}).get("greek", [])
+                roman = v.get("alignment", {}).get("translit", [])
+                for w in words(v["greek"]):
+                    add("greek", w, ri, w)
+                for item in roman:
+                    for w in words(item["text"]):
+                        add("roman", w, ri, w)
+                source = sources.get(vn, [])
+                coverage["greek_tokens"] += len(greek)
+                if not source or not greek or len(source) != len(greek) or any(
+                    not form(a["original"]) or form(a["original"]) != form(b["text"])
+                    for a, b in zip(source, greek)):
+                    coverage["unmatched_verses"] += 1
+                    continue
+                coverage["matched_verses"] += 1
+                for a, b in zip(source, greek):
+                    code = a.get("strongs", "")
+                    if a.get("synthetic") or not isinstance(code, str) or not re.fullmatch(r"G\d{4}[A-Za-z]?", code):
+                        continue
+                    coverage["lexical_tokens"] += 1
+                    add("lexical", code, ri, b["text"])
+                    lexical_names[code][b["text"]] += 1
+                    if a.get("gloss"):
+                        lexical_glosses[code][a["gloss"]] += 1
+                    forms_to_ids[form(b["text"])].add(code)
+                    for token in words(a.get("translit", "")):
+                        roman_to_ids[token].add(code)
+    if len(refs) < 7900:
+        raise ValueError(f"Incomplete NT corpus: {len(refs)} verses")
+    output = {
+        "schema":1, "refs":refs, "coverage":dict(coverage),
+        "indexes": {k:{w:[[i,len(xs)] for i,xs in rows.items()] for w,rows in idx.items()} for k,idx in indexes.items()},
+        "lexical": {code:{"forms":[w for w,n in counts.most_common(8)],
+                          "glosses":[w for w,n in lexical_glosses[code].most_common(4)]}
+                    for code,counts in lexical_names.items()},
+        "greekIds":{k:sorted(v) for k,v in forms_to_ids.items()},
+        "romanIds":{k:sorted(v) for k,v in roman_to_ids.items()}
+    }
+    assert "love" in output["indexes"]["english"]
+    assert "αγαπη" in output["indexes"]["greek"]
+    assert "G0026" in output["indexes"]["lexical"]
+    print(f"Concordance: {len(refs)} verses; {dict(coverage)}")
+    return output
+
+if __name__ == "__main__":
+    path = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT / "concordance-index.json"
+    path.write_text(json.dumps(build(), ensure_ascii=False, separators=(",",":"),sort_keys=True)+"\n",encoding="utf-8")
