@@ -143,3 +143,5 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 .offline-panel ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.4rem;padding:0;list-style:none}
 .offline-panel li{padding:.45rem .55rem;border:1px solid var(--line);border-radius:7px;font-size:.83rem}
 .offline-panel p:empty{display:none}
+
+.word-picking :is(.align-token,.unaligned-token){cursor:crosshair;outline:1px dashed var(--accent);outline-offset:1px} #wordPick[aria-pressed="true"]{background:var(--accent);color:var(--paper)} #wordChoices{display:flex;flex-wrap:wrap;gap:.4rem} #wordResults li{padding:.5rem 0;border-bottom:1px solid var(--line)} #wordResults li p{margin:.25rem 0} #wordResults a{color:var(--accent)}

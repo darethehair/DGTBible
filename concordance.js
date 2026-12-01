@@ -3,6 +3,8 @@
  const panel=document.getElementById('wordStudy');
  const form=panel.querySelector('form'), query=panel.querySelector('#wordQuery'), kind=panel.querySelector('#wordKind');
  const status=panel.querySelector('#wordStatus'), choices=panel.querySelector('#wordChoices'), results=panel.querySelector('#wordResults'), more=panel.querySelector('#wordMore'), back=panel.querySelector('#wordBack');
+ const pick=panel.querySelector("#wordPick"), hint=panel.querySelector("#wordPickHint");
+ let picking=false;
  let indexPromise, searchGeneration=0, rows=[], offset=0, origin=null, catalog=null;
  const norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ').trim();
  const word=s=>norm(s).match(/[^\W\d_]+/u); // Unicode token extraction uses the explicit letter class below.
@@ -34,9 +36,24 @@
   try {
    const d=await load();if(generation!==searchGeneration)return;catalog=d;
    const parts=tokens(raw), key=parts.join('');
+   if(mode==="auto"){
+    if(parts.length===1){
+     const options=[["english","DGT English"],["greek","Greek form"],["roman","Transliteration"]].filter(([k])=>Object.hasOwn(d.indexes[k],parts[0]));
+     const ids=[...new Set([...(d.greekIds[key]||[]),...(d.romanIds[key]||[])])];
+     for(const [k,label] of options){const b=document.createElement("button");b.type="button";b.textContent=label+" ("+d.indexes[k][parts[0]].length+" verses)";b.onclick=()=>{kind.value=k;void search()};choices.append(b)}
+     if(ids.length){const b=document.createElement("button");b.type="button";b.textContent="Related Greek inflections";b.onclick=()=>{kind.value="lexical";void search()};choices.append(b)}
+     if(options.length){const [k,label]=options[0];showRows(d.indexes[k][parts[0]],raw+" · "+label);return}
+     if(ids.length){kind.value="lexical";void search();return}
+    }
+    if(/^G\d{1,4}[A-Z]?$/i.test(raw)){kind.value="lexical";void search();return}
+    status.textContent="No matching word found in English, Greek or transliteration.";return;
+   }
    if(mode!=='lexical'){
     if(parts.length!==1){status.textContent='Enter one word at a time.';return}
-    showRows(d.indexes[mode][parts[0]],raw);return;
+    const found=Object.hasOwn(d.indexes[mode],parts[0])?d.indexes[mode][parts[0]]:[];showRows(found,raw);
+    if(!found.length){const b=document.createElement("button");b.type="button";b.textContent="Try all word types";b.onclick=()=>{kind.value="auto";void search()};choices.append(b)}
+    if((mode==="greek"||mode==="roman")&&(d.greekIds[key]?.length||d.romanIds[key]?.length)){const b=document.createElement("button");b.type="button";b.textContent="Find related Greek inflections";b.onclick=()=>{kind.value="lexical";void search()};choices.append(b)}
+    return;
    }
    const code=raw.toUpperCase().match(/^G(\d{1,4})([A-Z]?)$/);
    let ids=[];
@@ -56,15 +73,20 @@
  form.addEventListener('submit',e=>{e.preventDefault();void search()});
  more.onclick=appendPage;
  back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
- // Explicit right-click / keyboard shortcut leaves ordinary hover and tap unchanged.
+ function setPicking(on){picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
+ pick.onclick=()=>{setPicking(!picking);if(picking){panel.open=true;const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}const target=document.querySelector("#studyView:not([hidden]) #verseCard,#chapterView:not([hidden]) #chapterReading");target?.scrollIntoView({block:"start"})}};
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
+ // Explicit picking leaves ordinary hover and tap unchanged.
  function useToken(el){
   const container=el.closest('#greek,#translit,#english,#literal,.cv-greek,.cv-translit,.cv-dgt,.cv-literal');
   if(!container)return false;
   kind.value=container.matches('#greek,.cv-greek')?'greek':container.matches('#translit,.cv-translit')?'roman':'english';
   const words=tokens(el.textContent);if(words.length!==1)return false;
-  query.value=el.textContent.trim();panel.open=true;panel.scrollIntoView({block:'start'});void search();return true;
+  const verseEl=el.closest(".chapter-verse");const vn=verseEl?Number(verseEl.id.slice(1)):state.verse;
+  origin={slug:state.slug,ch:state.chapter,v:vn||state.verse,mode:state.mode};back.hidden=false;
+  setPicking(false);query.value=el.textContent.trim();panel.open=true;panel.scrollIntoView({block:'start'});void search();return true;
  }
  document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()});
  document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='w'){const el=document.activeElement.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()}});
- document.addEventListener('click',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if(e.shiftKey&&el)useToken(el)});
+ document.addEventListener('click',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if((picking||e.shiftKey)&&el){if(useToken(el)){e.preventDefault();e.stopPropagation()}}});
 })();
