@@ -207,6 +207,8 @@ jobs:
           test -f data/acts/paragraphs.json
           test -f data/acts/01.json
           test -f data/acts/28.json
+      - name: Build derived concordance
+        run: python scripts/build-concordance.py
       - uses: actions/configure-pages@v5
       - name: Verify protected data immediately before artifact upload
         run: python "$RUNNER_TEMP/check-reviewed-baseline.py" --root "$GITHUB_WORKSPACE"
