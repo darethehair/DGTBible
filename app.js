@@ -1,4 +1,4 @@
-const APP_VERSION='v0.108';
+const APP_VERSION='v0.109';
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
@@ -53,6 +53,7 @@ async function loadChapter(ch,slug=state.slug,notes=editorialNotes){
 }
 function scrollToVerse(id,toolbarClass,behavior='smooth'){const target=$(id);if(!target)return;const h=document.querySelector(toolbarClass)?.getBoundingClientRect().height||0;window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-h-12),behavior})}
 function setMode(mode,restore=true){
+ queueMicrotask(()=>window.refreshDgtGrammar?.());
  const changed=state.mode!==mode;
  state.mode=mode;localStorage.setItem('dgt-mode',mode);$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
@@ -96,6 +97,7 @@ function highlightWithin(container,ids,sourceIsPhrase=false){
 function variantMarker(v){return textualVariantMarker(state.slug,state.chapter,v)}
 function refText(v=state.verse){return `${state.book} ${state.chapter}:${v}`}
 function renderStudy(){
+ queueMicrotask(()=>window.refreshDgtGrammar?.());
  closeTextualVariantNote();
  const verse=state.data.verses.find(x=>x.v===state.verse);if(!verse)return;$('verseCard').hidden=false;$('reference').innerHTML=esc(refText())+variantMarker(verse.v);
  renderAligned($('greek'),'greek',verse,verse.greek);renderAligned($('translit'),'translit',verse,transliterateGreek(verse.greek));renderAligned($('literal'),'literal',verse,verse.literal);renderAligned($('english'),'dgt',verse,verse.dgt);
@@ -122,6 +124,7 @@ function renderCompact(){
  if(open)html+='</p>';$('compactReading').innerHTML=html;document.querySelectorAll('[data-compact-study]').forEach(b=>b.onclick=()=>{state.verse=+b.dataset.compactStudy;setMode('study');show(state.chapter,state.verse)});
 }
 function renderChapter(){
+ queueMicrotask(()=>window.refreshDgtGrammar?.());
  closeTextualVariantNote();
  if(!state.data)return;$('chapterHeading').textContent=`${state.book} ${state.chapter}`;updateChapterNav();
  $('chapterReading').innerHTML=state.data.verses.map(v=>`<article class="chapter-verse" id="v${v.v}"><button class="verse-number" title="Study ${esc(refText(v.v))}" data-study="${v.v}">${v.v}</button>${variantMarker(v.v)}${layers.greek?`<div class="cv-greek">${alignedHtml('greek',v,v.greek)}</div>`:''}${layers.translit?`<div class="cv-translit">${alignedHtml('translit',v,transliterateGreek(v.greek))}</div>`:''}${layers.literal?`<div class="cv-literal">${alignedHtml('literal',v,v.literal)}</div>`:''}${layers.dgt?`<div class="cv-dgt">${alignedHtml('dgt',v,v.dgt)}</div>`:''}${layers.notes&&v.notes?.length?`<div class="cv-notes">${v.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</div>`:''}</article>`).join('');

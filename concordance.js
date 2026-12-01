@@ -192,4 +192,96 @@
  document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()});
  document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='w'){const el=document.activeElement.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()}});
  document.addEventListener('click',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if((picking||e.shiftKey)&&el){if(useToken(el)){e.preventDefault();e.stopPropagation()}}});
+
+ // Grammar overlay: read only the verified per-occurrence morphology index.
+ const overlay=document.getElementById('grammarOverlay'), legend=document.getElementById('grammarLegend');
+ const palettes={
+  pos:{N:'Noun',V:'Verb',A:'Adjective',T:'Article',pron:'Pronoun',ADV:'Adverb',PREP:'Preposition',CONJ:'Conjunction',particle:'Particle',other:'Other'},
+  case:{N:'Nominative',G:'Genitive',D:'Dative',A:'Accusative',V:'Vocative'},
+  tense:{P:'Present',I:'Imperfect',F:'Future',A:'Aorist',R:'Perfect',L:'Pluperfect'},
+  voice:{A:'Active',M:'Middle',P:'Passive',E:'Middle/passive',D:'Middle deponent',O:'Passive deponent',N:'Middle/passive deponent'},
+  mood:{I:'Indicative',S:'Subjunctive',M:'Imperative',O:'Optative',N:'Infinitive',P:'Participle'},
+  number:{S:'Singular',P:'Plural'},gender:{M:'Masculine',F:'Feminine',N:'Neuter'}
+ };
+ const light=['#1557a5','#ad273b','#08775b','#65666d','#8052a5','#a04c14','#006d80','#8a6500','#9a386e','#525d67'];
+ const dark=['#8bbcff','#ff939c','#73e0b5','#bfc3ca','#cba5ff','#ffb17a','#69dce8','#efd075','#f6a0d0','#b3c3d1'];
+ function grammarCategory(raw,mode){
+  const [pos='',a='',b='']=String(raw||'').split('-');
+  const nominal=['N','A','T','P','R','D','I','X','F','S','C'];
+  if(!pos)return null;
+  if(mode==='pos'){
+   if(Object.hasOwn(palettes.pos,pos))return pos;
+   if(nominal.includes(pos))return 'pron';
+   if(['PRT','COND','INJ'].includes(pos))return 'particle';
+   return 'other';
+  }
+  if(pos==='V'&&/^[PIFARL][AMPEDON][ISOMNP]$/.test(a)){
+   if(mode==='tense')return a[0];
+   if(mode==='voice')return a[1];
+   if(mode==='mood')return a[2];
+   if(mode==='number'&&/^[123][SP]$/.test(b))return b[1];
+  }
+  let tail=pos==='V'&&a[2]==='P'?b:nominal.includes(pos)?a.replace(/^[123]/,''):'';
+  if(!/^[NGDAV][SP][MFN]?$/.test(tail))return null;
+  return mode==='case'?tail[0]:mode==='number'?tail[1]:mode==='gender'?tail[2]||null:null;
+ }
+ let overlayGeneration=0, refLookup=null;
+ function grammarColor(el,key,mode){
+  const i=Object.keys(palettes[mode]).indexOf(key);
+  if(i<0)return;
+  el.classList.add('grammar-coloured');
+  el.style.setProperty('--grammar-light',light[i]);
+  el.style.setProperty('--grammar-dark',dark[i]);
+ }
+ function clearGrammar(){
+  document.querySelectorAll('.grammar-coloured').forEach(el=>{el.classList.remove('grammar-coloured');el.style.removeProperty('--grammar-light');el.style.removeProperty('--grammar-dark');el.removeAttribute('data-grammar-label')});
+ }
+ async function refreshGrammar(){
+  const gen=++overlayGeneration, mode=overlay.value;
+  clearGrammar();legend.replaceChildren();legend.hidden=mode==='off'||!['study','chapter'].includes(state.mode);
+  if(legend.hidden||!state.data)return;
+  legend.textContent='Loading grammar…';
+  const slug=state.slug,ch=state.chapter,data=state.data,view=state.mode,vn=state.verse;
+  try{
+   const d=await load();
+   if(gen!==overlayGeneration||slug!==state.slug||ch!==state.chapter||view!==state.mode||view==='study'&&vn!==state.verse||data!==state.data)return;
+   if(!refLookup)refLookup=new Map(d.refs.map((r,i)=>[r.slice(0,3).join('/'),i]));
+   const used=new Set();
+   for(const verse of data.verses){
+    if(view==='study'&&verse.v!==vn)continue;
+    const root=view==='study'?document.getElementById('verseCard'):document.getElementById('v'+verse.v);
+    if(!root)continue;
+    const m=d.morphology[refLookup.get(slug+'/'+ch+'/'+verse.v)]||{};
+    const byId=new Map();
+    for(const [i,item] of (verse.alignment?.greek||[]).entries()){
+     const raw=m[i]?.[1], cat=grammarCategory(raw,mode);
+     for(const id of item.ids||[]){
+      if(!byId.has(id))byId.set(id,new Set());
+      byId.get(id).add(cat||null);
+     }
+    }
+    for(const el of root.querySelectorAll('#greek .align-token,#translit .align-token,.cv-greek .align-token,.cv-translit .align-token')){
+     const ids=(el.dataset.ids||'').split(',').filter(Boolean), cats=new Set();
+     for(const id of ids)for(const cat of byId.get(id)||[null])cats.add(cat);
+     if(cats.size!==1)continue;
+     const cat=[...cats][0];
+     if(!cat||!Object.hasOwn(palettes[mode],cat))continue;
+     grammarColor(el,cat,mode);el.dataset.grammarLabel=palettes[mode][cat];used.add(cat);
+    }
+   }
+   legend.replaceChildren();
+   for(const [key,label] of Object.entries(palettes[mode])){
+    if(!used.has(key))continue;
+    const span=document.createElement('span');span.textContent=label;grammarColor(span,key,mode);legend.append(span);
+   }
+   if(!used.size)legend.textContent='No verified matching grammar categories in this passage. Enable Greek or transliteration to see colours.';
+  }catch(e){if(gen===overlayGeneration)legend.textContent='Grammar overlay unavailable: '+e.message}
+ }
+ const savedGrammar=localStorage.getItem('dgt-grammar-overlay')||'off';
+ overlay.value=Object.hasOwn(palettes,savedGrammar)?savedGrammar:'off';
+ overlay.addEventListener('change',()=>{localStorage.setItem('dgt-grammar-overlay',overlay.value);void refreshGrammar()});
+ // Reader render hooks schedule after the synchronous render, not on hover.
+ window.refreshDgtGrammar=()=>{if(overlay.value==='off'){++overlayGeneration;clearGrammar();legend.hidden=true;return}void refreshGrammar()};
+ window.refreshDgtGrammar();
+
 })();
