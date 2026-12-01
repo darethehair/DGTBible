@@ -74,7 +74,7 @@
  more.onclick=appendPage;
  back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
  function setPicking(on){picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
- pick.onclick=()=>{setPicking(!picking);if(picking){panel.open=true;const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}const target=document.querySelector("#studyView:not([hidden]) #verseCard,#chapterView:not([hidden]) #chapterReading");target?.scrollIntoView({block:"start"})}};
+ pick.onclick=()=>{setPicking(!picking);if(picking){++searchGeneration;rows=[];offset=0;results.replaceChildren();choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
  // Explicit picking leaves ordinary hover and tap unchanged.
  function useToken(el){
