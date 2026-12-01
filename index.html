@@ -115,6 +115,11 @@
  </section>
  <label class="plan-import">Import progress <input id="planImport" type="file" accept=".json,application/json"></label>
 </details>
+<details id="wordStudy" class="plan-panel"><summary>Word study / Concordance</summary>
+<p>Search the DGT text or Greek source forms. Right-click or Shift-click a single reader word to search it; ordinary hover and tap still highlight its alignment.</p>
+<form class="plan-fields"><label>Word <input id="wordQuery" type="search" placeholder="love, ἀγάπη, agape, G0026" required></label><label>Search <select id="wordKind"><option value="english">DGT English word</option><option value="greek">Greek exact form</option><option value="roman">Transliteration exact form</option><option value="lexical">Lexical ID / related inflections</option></select></label><button type="submit">Find verses</button></form>
+<p id="wordStatus" role="status"></p><div id="wordChoices" class="plan-fields"></div><button type="button" id="wordBack" hidden>Return to original verse</button><ol id="wordResults" style="padding-left:1.5rem"></ol><button type="button" id="wordMore" hidden>More results</button>
+<p>Exact forms ignore case and accents; English matches whole words. Lexical IDs derive from pinned STEPBible TAGNT (CC BY 4.0); uncertain and synthetic source matches are excluded.</p></details>
 <section id="status" class="status"></section>
 <section id="studyView"><section id="verseCard" class="verse-card" hidden>
  <div class="verse-head"><div><span id="reference"></span><span class="badge">DGT</span></div><button id="copyLink" class="ghost">Copy link</button></div>
@@ -235,4 +240,5 @@
 </aside>
 <script src="textual-variants.js" defer></script>
 <script src="app.js" defer></script>
+<script src="concordance.js" defer></script>
 </body></html>
