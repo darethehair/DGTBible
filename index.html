@@ -22,11 +22,12 @@
     <button id="openTodayReading" class="ghost audio-launch" type="button" aria-controls="readingPlan" disabled>Today’s reading</button>
     <button id="openAudio" class="ghost audio-launch" type="button" aria-controls="audioDock" aria-expanded="false" disabled>Recorded audio</button>
     <label class="theme-control" for="widthSelect">Width <select id="widthSelect"><option value="standard">Standard</option><option value="wide">Wide</option><option value="full">Full</option></select></label>
-    <label class="theme-control" for="grammarOverlay">Grammar <select id="grammarOverlay"><option value="off">Off</option><option value="pos">Word type</option><option value="case">Case</option><option value="tense">Tense</option><option value="voice">Voice</option><option value="mood">Mood</option><option value="number">Number</option><option value="gender">Gender</option></select></label>
+    <label class="theme-control" for="grammarOverlay">Grammar <select id="grammarOverlay"><option value="off">Off</option><option value="combined">Combined verbs</option><option value="pos">Word type</option><option value="case">Case</option><option value="tense">Tense</option><option value="voice">Voice</option><option value="mood">Mood</option><option value="number">Number</option><option value="gender">Gender</option></select></label>
     <label class="theme-control" for="themeSelect">Theme
       <select id="themeSelect" aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
     </label>
   </div>
+<div id="grammarCombinedOptions" hidden><label><input type="checkbox" data-grammar-mark="tense" checked> Tense colours</label> <label><input type="checkbox" data-grammar-mark="mood" checked> Mood backgrounds</label> <label><input type="checkbox" data-grammar-mark="voice" checked> Passive underline</label></div>
 <div id="grammarLegend" hidden aria-label="Grammar colour legend"></div>
 </section>
 <details id="offlineAudio" class="plan-panel offline-panel">

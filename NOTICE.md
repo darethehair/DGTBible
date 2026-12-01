@@ -42,3 +42,7 @@ The displayed Greek remains SBLGNT. Where TAGNT's NA-based main line differs fro
 ## ZIP packages
 
 Personal narrator import and export use [zip.js 2.8.11](https://github.com/gildas-lormeau/zip.js), distributed under its [BSD license](vendor/zip-LICENSE.txt).
+
+## Grammar visualization inspiration
+
+The optional combined verb overlay was inspired by Biblearc EQUIP's [A Method to Mark the Greek Text](https://s3.amazonaws.com/cdn.gospelpaths.com/tenants/5/1668631913297-AMETHODTOMARKTHEGREEKTEXT.pdf). DGTBible uses independently authored software, explanations, and colour palettes with its existing TAGNT morphology data. The reference document and its graphics are not distributed as part of DGTBible.

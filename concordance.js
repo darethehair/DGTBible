@@ -225,6 +225,23 @@
   if(!/^[NGDAV][SP][MFN]?$/.test(tail))return null;
   return mode==='case'?tail[0]:mode==='number'?tail[1]:mode==='gender'?tail[2]||null:null;
  }
+ const combinedOptions=document.getElementById('grammarCombinedOptions');
+ const combinedChecks=[...combinedOptions.querySelectorAll('[data-grammar-mark]')];
+ const combinedFlags={tense:true,mood:true,voice:true};
+ try{const saved=JSON.parse(localStorage.getItem('dgt-grammar-marks')||'{}');for(const k of Object.keys(combinedFlags))if(typeof saved[k]==='boolean')combinedFlags[k]=saved[k]}catch{}
+ for(const cb of combinedChecks){cb.checked=combinedFlags[cb.dataset.grammarMark];cb.onchange=()=>{combinedFlags[cb.dataset.grammarMark]=cb.checked;localStorage.setItem('dgt-grammar-marks',JSON.stringify(combinedFlags));void refreshGrammar()}}
+ const combinedTense={P:['#126b61','#80e3cf'],I:['#72509d','#c5a5ff'],F:['#155ba8','#91c5ff'],A:['#9b381e','#ffad89'],R:['#8d256b','#ff9ed5'],L:['#735900','#eed079']};
+ const combinedMood={S:['#e4e3ff','#39345c'],M:['#f4dfb0','#493c20'],O:['#e0ecfa','#243b55'],N:['#dceee6','#25443b'],P:['#f0dce6','#4c2e43']};
+ function markCombined(el,cat,channel){
+  el.classList.add('grammar-combined');
+  if(channel==='tense'&&combinedTense[cat]){
+   el.classList.add('grammar-verb-tense');el.style.setProperty('--verb-light',combinedTense[cat][0]);el.style.setProperty('--verb-dark',combinedTense[cat][1]);
+  }
+  if(channel==='mood'&&combinedMood[cat]){
+   el.classList.add('grammar-verb-mood');el.style.setProperty('--mood-light',combinedMood[cat][0]);el.style.setProperty('--mood-dark',combinedMood[cat][1]);
+  }
+  if(channel==='voice'&&['P','O'].includes(cat))el.classList.add('grammar-verb-passive');
+ }
  let overlayGeneration=0, refLookup=null;
  function grammarColor(el,key,mode){
   const i=Object.keys(palettes[mode]).indexOf(key);
@@ -234,11 +251,12 @@
   el.style.setProperty('--grammar-dark',dark[i]);
  }
  function clearGrammar(){
+  document.querySelectorAll('.grammar-combined').forEach(el=>{el.classList.remove('grammar-combined','grammar-verb-tense','grammar-verb-mood','grammar-verb-passive');for(const p of ['--verb-light','--verb-dark','--mood-light','--mood-dark'])el.style.removeProperty(p)});
   document.querySelectorAll('.grammar-coloured').forEach(el=>{el.classList.remove('grammar-coloured');el.style.removeProperty('--grammar-light');el.style.removeProperty('--grammar-dark');el.removeAttribute('data-grammar-label')});
  }
  async function refreshGrammar(){
   const gen=++overlayGeneration, mode=overlay.value;
-  clearGrammar();legend.replaceChildren();legend.hidden=mode==='off'||!['study','chapter'].includes(state.mode);
+  clearGrammar();combinedOptions.hidden=mode!=='combined'||!['study','chapter'].includes(state.mode);legend.replaceChildren();legend.hidden=mode==='off'||!['study','chapter'].includes(state.mode);
   if(legend.hidden||!state.data)return;
   legend.textContent='Loading grammar…';
   const slug=state.slug,ch=state.chapter,data=state.data,view=state.mode,vn=state.verse;
@@ -246,7 +264,7 @@
    const d=await load();
    if(gen!==overlayGeneration||slug!==state.slug||ch!==state.chapter||view!==state.mode||view==='study'&&vn!==state.verse||data!==state.data)return;
    if(!refLookup)refLookup=new Map(d.refs.map((r,i)=>[r.slice(0,3).join('/'),i]));
-   const used=new Set();
+   const used=new Set(), combinedUsed={tense:new Set(),mood:new Set(),voice:new Set()};
    for(const verse of data.verses){
     if(view==='study'&&verse.v!==vn)continue;
     const root=view==='study'?document.getElementById('verseCard'):document.getElementById('v'+verse.v);
@@ -254,7 +272,7 @@
     const m=d.morphology[refLookup.get(slug+'/'+ch+'/'+verse.v)]||{};
     const byId=new Map();
     for(const [i,item] of (verse.alignment?.greek||[]).entries()){
-     const raw=m[i]?.[1], cat=grammarCategory(raw,mode);
+     const raw=m[i]?.[1], cat=mode==='combined'?raw||null:grammarCategory(raw,mode);
      for(const id of item.ids||[]){
       if(!byId.has(id))byId.set(id,new Set());
       byId.get(id).add(cat||null);
@@ -265,11 +283,38 @@
      for(const id of ids)for(const cat of byId.get(id)||[null])cats.add(cat);
      if(cats.size!==1)continue;
      const cat=[...cats][0];
+     if(mode==='combined'){
+      if(!cat)continue;
+      for(const channel of ['tense','mood','voice']){
+       if(!combinedFlags[channel])continue;
+       const key=grammarCategory(cat,channel);
+       if(!key||!Object.hasOwn(palettes[channel],key))continue;
+       markCombined(el,key,channel);combinedUsed[channel].add(key);
+      }
+      continue;
+     }
      if(!cat||!Object.hasOwn(palettes[mode],cat))continue;
      grammarColor(el,cat,mode);el.dataset.grammarLabel=palettes[mode][cat];used.add(cat);
     }
    }
    legend.replaceChildren();
+   if(mode==='combined'){
+    for(const channel of ['tense','mood','voice']){
+     if(!combinedFlags[channel])continue;
+     const group=document.createElement('div');group.className='grammar-legend-group';
+     const title=document.createElement('strong');title.textContent=({tense:'Tense form (text)',mood:'Mood / nonfinite form (background)',voice:'Voice (underline)'})[channel]+': ';group.append(title);
+     for(const [key,label] of Object.entries(palettes[channel])){
+      if(!combinedUsed[channel].has(key))continue;
+      const span=document.createElement('span');span.textContent=label;
+      markCombined(span,key,channel);
+      if(channel==='voice'&&['E','N'].includes(key))span.textContent+=' (ambiguous; not underlined)';
+      group.append(span);
+     }
+     if(combinedUsed[channel].size)legend.append(group);
+    }
+    if(!legend.children.length)legend.textContent='No enabled verb markings in this passage.';
+    return;
+   }
    for(const [key,label] of Object.entries(palettes[mode])){
     if(!used.has(key))continue;
     const span=document.createElement('span');span.textContent=label;grammarColor(span,key,mode);legend.append(span);
@@ -278,10 +323,10 @@
   }catch(e){if(gen===overlayGeneration)legend.textContent='Grammar overlay unavailable: '+e.message}
  }
  const savedGrammar=localStorage.getItem('dgt-grammar-overlay')||'off';
- overlay.value=Object.hasOwn(palettes,savedGrammar)?savedGrammar:'off';
+ overlay.value=(savedGrammar==='combined'||Object.hasOwn(palettes,savedGrammar))?savedGrammar:'off';
  overlay.addEventListener('change',()=>{localStorage.setItem('dgt-grammar-overlay',overlay.value);void refreshGrammar()});
  // Reader render hooks schedule after the synchronous render, not on hover.
- window.refreshDgtGrammar=()=>{if(overlay.value==='off'){++overlayGeneration;clearGrammar();legend.hidden=true;return}void refreshGrammar()};
+ window.refreshDgtGrammar=()=>{if(overlay.value==='off'){++overlayGeneration;clearGrammar();combinedOptions.hidden=true;legend.hidden=true;return}void refreshGrammar()};
  window.refreshDgtGrammar();
 
 })();
