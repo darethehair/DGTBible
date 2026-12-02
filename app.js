@@ -1,4 +1,28 @@
-const APP_VERSION='v0.112';
+const APP_VERSION='v0.113';
+
+(function initTypography(){
+ const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
+ const root=document.documentElement, ids=['greekFont','englishFont','greekSize','englishSize'];
+ const defaults={greekFont:'default',englishFont:'default',greekSize:'100',englishSize:'100'};
+ let prefs={...defaults};try{Object.assign(prefs,JSON.parse(localStorage.getItem('dgt-typography')||'{}'))}catch{}
+ function apply(){
+  for(const key of ['greekFont','englishFont']){
+   const el=document.getElementById(key),value=String(prefs[key]);
+   el.value=[...el.options].some(o=>o.value===value)?value:'default';prefs[key]=el.value;
+   const prop=key==='greekFont'?'--reader-greek-font':'--reader-english-font';
+   if(el.value==='default')root.style.removeProperty(prop);else root.style.setProperty(prop,families[el.value]);
+  }
+  for(const key of ['greekSize','englishSize']){
+   const el=document.getElementById(key),n=Number(prefs[key]);el.value=Number.isFinite(n)?Math.max(75,Math.min(175,n)):100;prefs[key]=el.value;
+   document.getElementById(key+'Value').textContent=el.value+'%';
+   root.style.setProperty(key==='greekSize'?'--reader-greek-scale':'--reader-english-scale',String(Number(el.value)/100));
+  }
+ }
+ for(const key of ids){const el=document.getElementById(key);el.addEventListener('input',()=>{prefs[key]=el.value;apply();try{localStorage.setItem('dgt-typography',JSON.stringify(prefs))}catch{}})}
+ document.getElementById('resetTypography').addEventListener('click',()=>{prefs={...defaults};apply();try{localStorage.removeItem('dgt-typography')}catch{}});
+ apply();
+})();
+
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;

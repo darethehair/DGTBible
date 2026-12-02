@@ -157,3 +157,21 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 #grammarCombinedOptions{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin-top:.7rem}#grammarCombinedOptions[hidden]{display:none}#grammarCombinedOptions label{display:flex;align-items:center;gap:.3rem}.grammar-legend-group{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .6rem;width:100%}.grammar-legend-group span{padding:.12rem .3rem;border-radius:3px}.grammar-verb-tense{color:var(--verb-light)}html[data-theme="dark"] .grammar-verb-tense{color:var(--verb-dark)}.grammar-verb-mood{background:var(--mood-light)}html[data-theme="dark"] .grammar-verb-mood{background:var(--mood-dark)}.grammar-verb-passive{text-decoration-line:underline;text-decoration-style:solid;text-decoration-thickness:2px;text-decoration-color:currentColor}.align-token.grammar-combined:is(:hover,:focus,.active){outline:2px solid var(--accent);outline-offset:1px;box-shadow:none}.align-token.grammar-verb-mood:is(:hover,:focus,.active){background:var(--mood-light)}html[data-theme="dark"] .align-token.grammar-verb-mood:is(:hover,:focus,.active){background:var(--mood-dark)}.align-token.grammar-verb-tense:is(:hover,:focus,.active){color:var(--verb-light)}html[data-theme="dark"] .align-token.grammar-verb-tense:is(:hover,:focus,.active){color:var(--verb-dark)}
 
 #grammarHelp{margin:.6rem 0 0}#grammarHelpTerms{display:flex;flex-wrap:wrap;gap:.4rem .9rem;padding:.3rem 0}.grammar-help-term,[data-grammar-help]{cursor:help;text-decoration-line:underline;text-decoration-style:dotted;text-underline-offset:.2em}.grammar-verb-passive.grammar-help-term{text-decoration-style:solid}#grammarHelpPopup{position:fixed;z-index:200;width:min(22rem,calc(100vw - 16px));padding:.8rem 1rem;border:1px solid var(--accent);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font:.875rem/1.45 system-ui,sans-serif;pointer-events:none}#grammarHelpPopup[hidden]{display:none}#grammarHelpPopup p{margin:.3rem 0 0}#grammarHelpPopup strong{color:var(--accent)}
+
+/* Independent reader typography, preserving per-mode default sizes. */
+#appearancePanel{margin:.7rem 0 0}.appearance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.7rem 1rem;margin:.6rem 0}.appearance-grid label{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;justify-content:space-between}.appearance-grid select{max-width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:.4rem}.appearance-grid input[type=range]{width:100%;accent-color:var(--accent)}.appearance-note{font-size:.8rem;color:var(--muted)}.appearance-preview{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:.6rem 0}.appearance-preview .english{margin:.35rem 0}
+.greek,.cv-greek,#wordResults .word-result-greek{font-family:var(--reader-greek-font,"Noto Serif",Georgia,serif)}
+.english,.literal,.cv-literal,.cv-dgt,.compact-reading,.chronology-verse,#wordResults li>p:not(.word-result-greek):not(.word-result-roman){font-family:var(--reader-english-font,Georgia,serif)}
+.translit,.cv-translit,#wordResults .word-result-roman{font-family:var(--reader-english-font,Inter,system-ui,sans-serif)}
+.greek{font-size:calc(1.48rem * var(--reader-greek-scale,1))}
+.english{font-size:calc(1.23rem * var(--reader-english-scale,1))}
+.translit{font-size:calc(1.02rem * var(--reader-english-scale,1))}
+.literal{font-size:calc(1.06rem * var(--reader-english-scale,1))}
+.cv-greek{font-size:calc(1.16rem * var(--reader-greek-scale,1))}
+.cv-translit{font-size:calc(.92rem * var(--reader-english-scale,1))}
+.cv-literal{font-size:calc(1rem * var(--reader-english-scale,1))}
+.cv-dgt{font-size:calc(1.08rem * var(--reader-english-scale,1))}
+.compact-reading{font-size:calc(1.13rem * var(--reader-english-scale,1))}
+#wordResults .word-result-greek{font-size:calc(1.12rem * var(--reader-greek-scale,1))}
+#wordResults li>p:not(.word-result-greek){font-size:calc(1rem * var(--reader-english-scale,1))}
+@media(max-width:600px){.greek{font-size:calc(1.3rem * var(--reader-greek-scale,1))}.english{font-size:calc(1.12rem * var(--reader-english-scale,1))}.compact-reading{font-size:calc(1.05rem * var(--reader-english-scale,1))}}
