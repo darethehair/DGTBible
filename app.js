@@ -1,4 +1,4 @@
-const APP_VERSION='v0.113';
+const APP_VERSION='v0.114';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -209,9 +209,11 @@ async function renderChronological(following = false) {
     for (const verse of (await request).verses) rows.set(`${id}/${verse.v}`, verse.dgt);
    }));
    if (!active()) return;
-   $('chronologyReading').innerHTML = event.verses.map(verse =>
-    `<div class="chronology-verse" id="chronology-${verse.key}"><span class="variant-number"><button type="button" class="compact-number" data-chronology-study="${verse.key}">${esc(verse.label)}</button>${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}</span> <span>${esc(rows.get(verse.key))}</span></div>`
-   ).join('');
+   $('chronologyReading').innerHTML = event.groups.map(group => {
+    const first=group[0],last=group.at(-1);
+    const label=first.label+(first.key===last.key?'':first.chapter===last.chapter?'–'+last.verse:'–'+last.chapter+':'+last.verse);
+    return `<section class="chronology-clump"><h3 class="chronology-reference"><button type="button" data-chronology-study="${first.key}" title="Study ${esc(first.label)}">${esc(label)}</button></h3><p class="compact-paragraph">${group.map(verse=>`<span class="chronology-verse" id="chronology-${verse.key}">${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}<span class="compact-text">${esc(rows.get(verse.key))}</span></span>`).join(' ')}</p></section>`;
+   }).join('');
    renderChronologyEras(events,index);
    visibleEvent = event.id;
    $('chronologyHeading').textContent = event.title;

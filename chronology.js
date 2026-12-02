@@ -13,7 +13,14 @@ function loadChronology(books) {
      });
      const verses = expandScriptureSelection(ranges, index, books);
      for (const verse of verses) eventByVerse.set(verse.key, eventIndex);
-     return {...event, verses};
+     // Retain authored passage boundaries and the exact deduplicated playback order.
+     const seen = new Set();
+     const groups = ranges.map(range => expandScriptureSelection([range], index, books).filter(verse => {
+      if (seen.has(verse.key)) return false;
+      seen.add(verse.key);
+      return true;
+     })).filter(group => group.length);
+     return {...event, verses, groups};
     });
     return {events, eventByVerse};
    }).catch(error => { chronologyRequest = null; throw error; });
