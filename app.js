@@ -1,4 +1,4 @@
-const APP_VERSION='v0.114';
+const APP_VERSION='v0.115';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -171,6 +171,13 @@ function renderChapter(){
 }
 let chronologyRender = 0;
 let visibleEvent;
+let visibleChronologyPassage='';
+const chronologyParagraphCache=new Map();
+function chronologyParagraphs(slug){
+ if(!chronologyParagraphCache.has(slug))chronologyParagraphCache.set(slug,fetch(`data/${slug}/paragraphs.json`).then(r=>{if(!r.ok)throw Error('Paragraph data unavailable');return r.json()}).then(d=>d.chapters||{}).catch(()=>{chronologyParagraphCache.delete(slug);return {}}));
+ return chronologyParagraphCache.get(slug);
+}
+function chronologyGroupLabel(group){const first=group[0],last=group.at(-1);return first.label+(first.key===last.key?'':first.chapter===last.chapter?'–'+last.verse:'–'+last.chapter+':'+last.verse);}
 let chronologyEventIndex;
 const chronologyPositionKey = 'dgt-chronology-position';
 const verseKey = () => `${state.slug}/${state.chapter}/${state.verse}`;
@@ -185,6 +192,7 @@ async function enterChronological(restore) {
   }
  }
  await renderChronological();
+ audioPlayer?.syncPassage();
  audioPlayer?.mark();
  readingDashboard?.mark();
 }
@@ -204,16 +212,24 @@ async function renderChronological(following = false) {
     const id = `${slug}/${chapter}`;
     if (!chapters.has(id)) chapters.set(id, loadChapter(chapter, slug, {}));
    }
-   const rows = new Map();
+   const rows = new Map(), paragraphMaps=new Map();
+   await Promise.all([...new Set(event.verses.map(v=>v.slug))].map(async slug=>paragraphMaps.set(slug,await chronologyParagraphs(slug))));
    await Promise.all([...chapters].map(async ([id, request]) => {
     for (const verse of (await request).verses) rows.set(`${id}/${verse.v}`, verse.dgt);
    }));
    if (!active()) return;
    $('chronologyReading').innerHTML = event.groups.map(group => {
-    const first=group[0],last=group.at(-1);
-    const label=first.label+(first.key===last.key?'':first.chapter===last.chapter?'–'+last.verse:'–'+last.chapter+':'+last.verse);
-    return `<section class="chronology-clump"><h3 class="chronology-reference"><button type="button" data-chronology-study="${first.key}" title="Study ${esc(first.label)}">${esc(label)}</button></h3><p class="compact-paragraph">${group.map(verse=>`<span class="chronology-verse" id="chronology-${verse.key}">${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}<span class="compact-text">${esc(rows.get(verse.key))}</span></span>`).join(' ')}</p></section>`;
+    const first=group[0],label=chronologyGroupLabel(group);
+    const paragraphs=[];let previous=null;
+    for(const verse of group){
+     const starts=paragraphMaps.get(verse.slug)?.[String(verse.chapter)]||[];
+     if(!previous||previous.slug!==verse.slug||previous.chapter!==verse.chapter||starts.some(n=>Number(n)===verse.verse))paragraphs.push([]);
+     paragraphs.at(-1).push(`<span class="chronology-verse" id="chronology-${verse.key}">${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}<span class="compact-text">${esc(rows.get(verse.key))}</span></span>`);
+     previous=verse;
+    }
+    return `<section class="chronology-clump"><h3 class="chronology-reference"><button type="button" data-chronology-study="${first.key}" title="Study ${esc(first.label)}">${esc(label)}</button></h3>${paragraphs.map(p=>`<p class="compact-paragraph">${p.join(' ')}</p>`).join('')}</section>`;
    }).join('');
+   visibleChronologyPassage=event.groups.map(chronologyGroupLabel).join(', ');
    renderChronologyEras(events,index);
    visibleEvent = event.id;
    $('chronologyHeading').textContent = event.title;
@@ -375,7 +391,7 @@ for(const id of ['prevChapterTop','prevChapterBottom','prevCompactChapterTop','p
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));applyTheme();document.addEventListener('keydown',e=>{if(state.mode!=='study'||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='ArrowLeft')moveVerse(-1);if(e.key==='ArrowRight')moveVerse(1)});
 let touchX=null;$('studyView').addEventListener('touchstart',e=>touchX=e.changedTouches[0].clientX,{passive:true});$('studyView').addEventListener('touchend',e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>70)moveVerse(dx>0?-1:1)},{passive:true});
 window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
-(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();const registry=createNarratorRegistry();await registry.restore().catch(()=>{});const audioSource=recordedAudioSource(AUDIO_BASE,registry);audioPlayer=createRecordedAudio({books,registry,source:audioSource,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:['study','chronological'].includes(state.mode)?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,registry,mode:()=>state.mode,
+(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();const registry=createNarratorRegistry();await registry.restore().catch(()=>{});const audioSource=recordedAudioSource(AUDIO_BASE,registry);audioPlayer=createRecordedAudio({books,registry,source:audioSource,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:state.mode==='chronological'?(visibleChronologyPassage||refText()):state.mode==='study'?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,registry,mode:()=>state.mode,
  currentVerse:()=>state.data&&({key:verseKey(),slug:state.slug,chapter:state.chapter}),
  openVerse:async (verse,mode)=>{
   setMode(mode,false);
