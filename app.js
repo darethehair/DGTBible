@@ -1,4 +1,4 @@
-const APP_VERSION='v0.118';
+const APP_VERSION='v0.119';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -28,6 +28,20 @@ const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStora
 let rangeRows=[],rangeLookup='',rangeGeneration=0;
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
 const $=id=>document.getElementById(id);
+// Shared preference for continuous reading; keep verse elements and audio anchors intact.
+(function initContinuousVerseNumbers(){
+ const controls=[...document.querySelectorAll('[data-continuous-verse-numbers]')];
+ let show=true;try{show=localStorage.getItem('dgt-continuous-verse-numbers')!=='off'}catch{}
+ function apply(){
+  document.documentElement.classList.toggle('continuous-verse-numbers-hidden',!show);
+  controls.forEach(control=>control.checked=show);
+ }
+ for(const control of controls)control.addEventListener('change',()=>{
+  show=control.checked;apply();
+  try{localStorage.setItem('dgt-continuous-verse-numbers',show?'on':'off')}catch{}
+ });
+ apply();
+})();
 const layerDefaults={greek:true,translit:false,literal:false,dgt:true,notes:false};
 const layers={...layerDefaults,...JSON.parse(localStorage.getItem('dgt-layers')||'{}')};
 const themeMedia=matchMedia('(prefers-color-scheme: dark)');

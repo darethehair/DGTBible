@@ -180,3 +180,7 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 .audio-current,.audio-current.plan-current{outline:none;box-shadow:none;text-decoration:none}.chronology-verse.plan-current:not(.audio-current){box-shadow:none;background:color-mix(in srgb,var(--accent) 9%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone}
 
 .range-verse{padding:.9rem .15rem}.range-reference{margin-bottom:.4rem;color:var(--accent);font:700 .85rem/1.4 system-ui,sans-serif}.range-reference button{font:inherit;color:inherit;border:0;background:transparent;padding:0;cursor:pointer}.range-reference button:hover{text-decoration:underline}#rangeCount{font-size:.8rem;color:var(--muted);margin:.2rem 0 .5rem}
+
+/* Continuous reading: omit inline numbers and editorial variant markers from visible and copied prose. */
+.continuous-number-toggle{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap;font:500 .8rem/1.4 system-ui,sans-serif;color:var(--muted);cursor:pointer}.continuous-number-toggle input{margin:0;accent-color:var(--accent)}
+.continuous-verse-numbers-hidden #compactReading .compact-number,.continuous-verse-numbers-hidden #chronologyReading .compact-number,.continuous-verse-numbers-hidden #compactReading .variant-number,.continuous-verse-numbers-hidden #chronologyReading .variant-number{display:none!important}
