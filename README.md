@@ -18,7 +18,7 @@ Read directly in your browser or use its **Install app** or **Add to Home Screen
 - Study, Chapter, Compact, Chronological, and custom Passage reading modes with remembered layer preferences.
 - Word/phrase concordance for exact Greek, transliteration and DGT English, with occurrence highlighting; verified Strong's number lookup (e.g. `G0026`) and related Greek inflections.
 - Grammar overlays with explanatory popups, independent Greek/English font and size settings, and Standard/Wide/Full reader widths.
-- Optional inline verse numbers in Compact and Chronological modes for clean text copying; the preference is remembered.
+- Optional inline verse numbers under Appearance for Compact and Chronological modes for clean text copying; the preference is remembered.
 - Light, dark, and system themes with a remembered preference.
 - Amber daggers beside selected textually disputed passages open manuscript notes in supported reading views.
 - Direct verse lookup (`John 1:18`) and shareable links; enter a range (`John 18:36–37`), cross-chapter selection or comma-separated references to open Passage mode with selectable aligned layers (up to 500 verses).
