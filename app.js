@@ -1,4 +1,4 @@
-const APP_VERSION='v0.115';
+const APP_VERSION='v0.116';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -224,7 +224,8 @@ async function renderChronological(following = false) {
     for(const verse of group){
      const starts=paragraphMaps.get(verse.slug)?.[String(verse.chapter)]||[];
      if(!previous||previous.slug!==verse.slug||previous.chapter!==verse.chapter||starts.some(n=>Number(n)===verse.verse))paragraphs.push([]);
-     paragraphs.at(-1).push(`<span class="chronology-verse" id="chronology-${verse.key}">${textualVariantMarker(verse.slug,verse.chapter,verse.verse)}<span class="compact-text">${esc(rows.get(verse.key))}</span></span>`);
+     const marker=textualVariantMarker(verse.slug,verse.chapter,verse.verse);
+     paragraphs.at(-1).push(`<span class="chronology-verse" id="chronology-${verse.key}">${marker?'<span class="variant-number">':''}<button type="button" class="compact-number" data-chronology-study="${verse.key}" title="Study ${esc(verse.label)}" aria-label="Study ${esc(verse.label)}">${verse.verse}</button>${marker}${marker?'</span>':''}<span class="compact-text">${esc(rows.get(verse.key))}</span></span>`);
      previous=verse;
     }
     return `<section class="chronology-clump"><h3 class="chronology-reference"><button type="button" data-chronology-study="${first.key}" title="Study ${esc(first.label)}">${esc(label)}</button></h3>${paragraphs.map(p=>`<p class="compact-paragraph">${p.join(' ')}</p>`).join('')}</section>`;
