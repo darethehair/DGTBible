@@ -14,7 +14,7 @@
  const word=s=>norm(s).match(/[^\W\d_]+/u); // Unicode token extraction uses the explicit letter class below.
  const tokens=s=>norm(s).match(/\p{L}+(?:[’']\p{L}+)*/gu)||[];
  function load(){
-  if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==3)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
+  if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==4)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
   return indexPromise;
  }
  function describeMorph(raw){
@@ -90,11 +90,36 @@
    if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';details.append(p)}
   }catch(e){if(gen===selectionGeneration)details.textContent='Word information unavailable: '+e.message}
  }
+ function phraseStarts(seq,parts){
+  const starts=[];for(let i=0;i<=seq.length-parts.length;i++)if(parts.every((w,j)=>seq[i+j]===w))starts.push(i);return starts;
+ }
+ function phrasePositions(seq,parts){
+  const positions=new Set();for(const i of phraseStarts(seq,parts))for(let j=0;j<parts.length;j++)positions.add(i+j);return positions;
+ }
+ function phraseRows(d,mode,parts){
+  const postings=parts.map(w=>d.indexes[mode][w]||[]).sort((a,b)=>a.length-b.length);
+  if(!postings[0]?.length)return [];
+  const others=postings.slice(1).map(p=>new Set(p.map(r=>r[0])));
+  const rows=[];
+  for(const [i] of postings[0]){
+   if(!others.every(s=>s.has(i)))continue;
+   const seq=mode==='english'?tokens(d.refs[i][3]):d.sequences[i][mode==='greek'?0:1];
+   const count=phraseStarts(seq,parts).length;if(count)rows.push([i,count]);
+  }
+  return rows.sort((a,b)=>a[0]-b[0]);
+ }
+ function alignedPhraseItems(items,parts){
+  const seq=[],owners=[];items.forEach((item,i)=>{for(const w of tokens(item.text)){seq.push(w);owners.push(i)}});
+  return new Set([...phrasePositions(seq,parts)].map(i=>owners[i]));
+ }
  function highlightText(node,text,key){
+  const parts=Array.isArray(key)?key:[key];
+  const matches=[...text.matchAll(/\p{L}[\p{L}\p{M}]*(?:[’'][\p{L}\p{M}]+)*/gu)];
+  const positions=phrasePositions(matches.map(m=>norm(m[0])),parts);
   let last=0;
-  for(const m of text.matchAll(/\p{L}[\p{L}\p{M}]*(?:[’'][\p{L}\p{M}]+)*/gu)){
+  for(const [i,m] of matches.entries()){
    node.append(document.createTextNode(text.slice(last,m.index)));
-   if(tokens(m[0]).includes(key)){const mark=document.createElement('mark');mark.textContent=m[0];node.append(mark)}
+   if(positions.has(i)){const mark=document.createElement('mark');mark.textContent=m[0];node.append(mark)}
    else node.append(document.createTextNode(m[0]));
    last=m.index+m[0].length;
   }
@@ -118,15 +143,17 @@
    if(!li.isConnected||!verse)return;
    const a=verse.alignment||{}, greek=a.greek||[], roman=a.translit||[];
    const ids=new Set(), positions=new Set(match.mode==='lexical'?(catalog.lexicalPositions[i]?.[match.key]||[]):[]);
-   if(match.mode==='roman')for(const item of roman)if(tokens(item.text).includes(match.key))for(const id of item.ids||[])ids.add(id);
-   if(match.mode==='greek')greek.forEach((item,n)=>{if(tokens(item.text).includes(match.key))positions.add(n)});
+   const parts=Array.isArray(match.key)?match.key:[match.key];
+   const romanHits=match.mode==='roman'?alignedPhraseItems(roman,parts):new Set();
+   if(match.mode==='roman')roman.forEach((item,n)=>{if(romanHits.has(n))for(const id of item.ids||[])ids.add(id)});
+   if(match.mode==='greek')for(const n of alignedPhraseItems(greek,parts))positions.add(n);
    greek.forEach((item,n)=>{if(positions.has(n))for(const id of item.ids||[])ids.add(id)});
    const g=document.createElement('p');g.className='word-result-greek';g.lang='grc';
    if(greek.length)renderAlignedResult(g,greek,(n,item)=>positions.has(n)||(item.ids||[]).some(id=>ids.has(id)));
    else if(match.mode==='greek')highlightText(g,verse.greek,match.key);
    else g.textContent=verse.greek;
    li.insertBefore(g,p);
-   if(match.mode==='roman'&&roman.length){const r=document.createElement('p');r.className='word-result-roman';renderAlignedResult(r,roman,(_,item)=>tokens(item.text).includes(match.key));li.insertBefore(r,p)}
+   if(match.mode==='roman'&&roman.length){const r=document.createElement('p');r.className='word-result-roman';renderAlignedResult(r,roman,n=>romanHits.has(n));li.insertBefore(r,p)}
    // Do not infer English links from glosses or broad phrase spans.
    if(a.dgt?.length&&a.dgt.map(x=>x.text+(x.after||'')).join('')===verse.dgt){
     p.replaceChildren();renderAlignedResult(p,a.dgt,(_,item)=>(item.ids||[]).some(id=>ids.has(id)));
@@ -158,6 +185,16 @@
   try {
    const d=await load();if(generation!==searchGeneration)return;catalog=d;
    const parts=tokens(raw), key=parts.join('');
+   if(parts.length>1){
+    if(mode==='lexical'){status.textContent='Related inflection searches accept one word or lexical ID. Choose an exact phrase search instead.';return}
+    const kinds=mode==='auto'?[['english','DGT English'],['greek','Greek'],['roman','Transliteration']]:[[mode,mode==='english'?'DGT English':mode==='greek'?'Greek':'Transliteration']];
+    const options=kinds.map(([k,label])=>({k,label,found:phraseRows(d,k,parts)}));
+    const matches=options.filter(o=>o.found.length);
+    for(const o of matches){const b=document.createElement('button');b.type='button';b.textContent=o.label+' phrase ('+o.found.length+' verses)';b.onclick=()=>showRows(o.found,raw+' · '+o.label+' phrase',o.k,parts);choices.append(b)}
+    if(matches.length){const o=matches[0];showRows(o.found,raw+' · '+o.label+' phrase',o.k,parts)}
+    else{showRows([],raw+' · Exact phrase (within a verse)',mode==='auto'?'english':mode,parts);if(mode!=='auto'){const b=document.createElement('button');b.type='button';b.textContent='Try all word types';b.onclick=()=>{kind.value='auto';void search()};choices.append(b)}}
+    return;
+   }
    if(mode==="auto"){
     if(parts.length===1){
      const options=[["english","DGT English"],["greek","Greek form"],["roman","Transliteration"]].filter(([k])=>Object.hasOwn(d.indexes[k],parts[0]));

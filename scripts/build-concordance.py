@@ -29,6 +29,7 @@ def build():
     coverage = Counter()
     lexical_positions = {}
     morphology = {}
+    sequences = []
     morph_counts = Counter()
     forms_to_ids = defaultdict(set)
     roman_to_ids = defaultdict(set)
@@ -59,6 +60,7 @@ def build():
                 roman = v.get("alignment", {}).get("translit", [])
                 for w in words(v["greek"]):
                     add("greek", w, ri, w)
+                sequences.append([words(v["greek"]), [w for item in roman for w in words(item["text"])]])
                 for item in roman:
                     for w in words(item["text"]):
                         add("roman", w, ri, w)
@@ -90,7 +92,7 @@ def build():
     if len(refs) < 7900:
         raise ValueError(f"Incomplete NT corpus: {len(refs)} verses")
     output = {
-        "schema":3, "morphology":morphology, "lexicalPositions":lexical_positions, "refs":refs, "coverage":dict(coverage),
+        "schema":4, "sequences":sequences, "morphology":morphology, "lexicalPositions":lexical_positions, "refs":refs, "coverage":dict(coverage),
         "indexes": {k:{w:[[i,len(xs)] for i,xs in rows.items()] for w,rows in idx.items()} for k,idx in indexes.items()},
         "lexical": {code:{"forms":[w for w,n in counts.most_common(8)],
                           "glosses":[w for w,n in lexical_glosses[code].most_common(4)]}
