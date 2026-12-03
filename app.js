@@ -1,4 +1,4 @@
-const APP_VERSION='v0.117';
+const APP_VERSION='v0.118';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -25,6 +25,7 @@ const APP_VERSION='v0.117';
 
 const closeTextualVariantNote=initTextualVariantNotes();
 const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStorage.getItem('dgt-mode')||'study'};
+let rangeRows=[],rangeLookup='',rangeGeneration=0;
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
 const $=id=>document.getElementById(id);
 const layerDefaults={greek:true,translit:false,literal:false,dgt:true,notes:false};
@@ -77,13 +78,15 @@ async function loadChapter(ch,slug=state.slug,notes=editorialNotes){
 }
 function scrollToVerse(id,toolbarClass,behavior='smooth'){const target=$(id);if(!target)return;const h=document.querySelector(toolbarClass)?.getBoundingClientRect().height||0;window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-h-12),behavior})}
 function setMode(mode,restore=true){
+ if(mode==='range'&&!rangeRows.length)mode='study';
+ if(mode!=='range')++rangeGeneration;
  queueMicrotask(()=>window.refreshDgtGrammar?.());
  const changed=state.mode!==mode;
- state.mode=mode;localStorage.setItem('dgt-mode',mode);$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological';
+ state.mode=mode;localStorage.setItem('dgt-mode',mode==='range'?'study':mode);$('rangeView').hidden=mode!=='range';$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological'||mode==='range';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
- if(state.data){if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
+ if(state.data){if(mode==='range'){renderRange()}else if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
 }
-function saveLayers(){localStorage.setItem('dgt-layers',JSON.stringify(layers));renderChapter();audioPlayer?.mark();readingDashboard?.mark()}
+function saveLayers(){localStorage.setItem('dgt-layers',JSON.stringify(layers));document.querySelectorAll('[data-layer]').forEach(cb=>cb.checked=!!layers[cb.dataset.layer]);if(state.mode==='range')renderRange();else renderChapter();audioPlayer?.mark();readingDashboard?.mark()}
 function renderLayerControls(){document.querySelectorAll('[data-layer]').forEach(cb=>{cb.checked=!!layers[cb.dataset.layer];cb.onchange=()=>{layers[cb.dataset.layer]=cb.checked;saveLayers()}})}
 function clearAlignment(){document.querySelectorAll('.align-token.active').forEach(el=>el.classList.remove('active'))}
 function highlightAlignment(ids,sourceIsPhrase=false){clearAlignment();if(!ids?.length)return;document.querySelectorAll('.align-token').forEach(el=>{if(!sourceIsPhrase&&el.classList.contains('phrase-token'))return;const mine=(el.dataset.ids||'').split(',');if(mine.some(id=>ids.includes(id)))el.classList.add('active')})}
@@ -169,6 +172,38 @@ function renderChapter(){
   article.onmouseleave=()=>article.querySelectorAll('.align-token.active').forEach(x=>x.classList.remove('active'));
  });
 }
+
+function renderRange(){
+ closeTextualVariantNote();
+ $('rangeHeading').textContent=rangeLookup;
+ $('rangeCount').textContent=rangeRows.length+' verse'+(rangeRows.length===1?'':'s');
+ $('rangeReading').innerHTML=rangeRows.map(({ref,v})=>`<article class="chapter-verse range-verse" id="range-${ref.key}" data-range-key="${ref.key}"><div class="range-reference"><button type="button" data-range-study="${ref.key}">${esc(ref.label)}</button>${textualVariantMarker(ref.slug,ref.chapter,ref.verse)}</div>${layers.greek?`<div class="cv-greek">${alignedHtml('greek',v,v.greek)}</div>`:''}${layers.translit?`<div class="cv-translit">${alignedHtml('translit',v,transliterateGreek(v.greek))}</div>`:''}${layers.literal?`<div class="cv-literal">${alignedHtml('literal',v,v.literal)}</div>`:''}${layers.dgt?`<div class="cv-dgt">${alignedHtml('dgt',v,v.dgt)}</div>`:''}${layers.notes&&v.notes?.length?`<div class="cv-notes">${v.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</div>`:''}</article>`).join('');
+ for(const article of $('rangeReading').querySelectorAll('.range-verse')){
+  const activate=e=>{const el=e.target.closest?.('.align-token');if(el&&article.contains(el))highlightWithin(article,(el.dataset.ids||'').split(',').filter(Boolean),el.classList.contains('phrase-token'))};
+  article.onmouseover=activate;article.onfocusin=activate;article.onclick=e=>{if(e.target.closest('[data-range-study],.variant-marker'))return;activate(e)};article.onmouseleave=()=>article.querySelectorAll('.align-token.active').forEach(el=>el.classList.remove('active'));
+ }
+ queueMicrotask(()=>window.refreshDgtGrammar?.());
+}
+async function openRange(lookup, push=true){
+ const generation=++rangeGeneration;
+ const refs=expandScriptureSelection(scriptureSelection(lookup,books,state.slug),await loadScriptureIndex(),books);
+ if(!refs.length)throw Error('No verses selected.');
+ if(refs.length>500)throw Error('Select at most 500 verses for the aligned range view. Use Chapter or Compact mode for longer reading.');
+ const resources=new Map(), chapters=new Map();
+ for(const slug of new Set(refs.map(r=>r.slug)))resources.set(slug,await fetchBookResources(slug));
+ await Promise.all([...new Set(refs.map(r=>r.slug+'/'+r.chapter))].map(async key=>{const [slug,ch]=key.split('/');chapters.set(key,await loadChapter(+ch,slug,resources.get(slug).notes.notes||{}))}));
+ if(generation!==rangeGeneration)return;
+ const rows=refs.map(ref=>({ref,v:chapters.get(ref.slug+'/'+ref.chapter).verses.find(v=>v.v===ref.verse)}));
+ if(rows.some(row=>!row.v))throw Error('A requested verse is unavailable.');
+ const first=refs[0];applyBookResources(resources.get(first.slug));Object.assign(state,{chapter:first.chapter,verse:first.verse,data:chapters.get(first.slug+'/'+first.chapter)});
+ rangeRows=rows;rangeLookup=lookup.trim();$('ref').value=rangeLookup;$('chapter').value=String(first.chapter);$('status').textContent='';renderGrid();setMode('range');audioPlayer?.syncPassage();
+ const hash='#range='+encodeURIComponent(rangeLookup);
+ if(push&&location.hash!==hash)history.pushState(null,'',hash);
+ $('rangeView').scrollIntoView({block:'start'});
+}
+$('rangeReading').addEventListener('click',async e=>{const key=e.target.closest('[data-range-study]')?.dataset.rangeStudy;if(!key)return;const [slug,ch,v]=key.split('/');setMode('study');await selectBook(slug,+ch,+v)});
+$('rangeCopy').onclick=async()=>{await navigator.clipboard.writeText(location.href);$('rangeCopy').textContent='Copied';setTimeout(()=>$('rangeCopy').textContent='Copy link',1200)};
+
 let chronologyRender = 0;
 let visibleEvent;
 let visibleChronologyPassage='';
@@ -326,6 +361,8 @@ async function show(ch,v,push=true,scroll=true,{valid=()=>true,keepLookup=false,
 }
 async function followRecording(verse,valid){
  try{
+  if(state.mode==='range'&&rangeRows.some(row=>row.ref.key===verse.key)){if(valid())audioPlayer?.mark();return}
+  if(state.mode==='range')setMode('study');
   const options={valid,keepLookup:true,following:true};
   if(verse.slug!==state.slug){
    const resources=await fetchBookResources(verse.slug);
@@ -338,8 +375,8 @@ async function followRecording(verse,valid){
  }catch(e){if(valid())$('status').textContent=e.message}
 }
 function markRecording(verse,scroll){
- if(verse.slug!==state.slug||verse.chapter!==state.chapter)return;
- const id=state.mode==='study'?(verse.verse===state.verse?'verseCard':null)
+ if(state.mode!=='range'&&(verse.slug!==state.slug||verse.chapter!==state.chapter))return;
+ const id=state.mode==='range'?'range-'+verse.key:state.mode==='study'?(verse.verse===state.verse?'verseCard':null)
   :state.mode==='chapter'?'v'+verse.verse:state.mode==='chronological'?'chronology-'+verse.key:'compact-v'+verse.verse;
  const node=id&&$(id);
  if(!node)return;
@@ -348,7 +385,7 @@ function markRecording(verse,scroll){
  if(!scroll)return;
  requestAnimationFrame(()=>{
   if(!node.classList.contains('audio-current'))return;
-  const toolbar=state.mode==='chapter'?'.chapter-toolbar':state.mode==='chronological'?'#chronologicalView .compact-toolbar':state.mode==='compact'?'.compact-toolbar':null;
+  const toolbar=state.mode==='range'?'#rangeView .chapter-toolbar':state.mode==='chapter'?'.chapter-toolbar':state.mode==='chronological'?'#chronologicalView .compact-toolbar':state.mode==='compact'?'.compact-toolbar':null;
   const top=toolbar?(document.querySelector(toolbar)?.offsetHeight||0)+12:12;
   const bounds=node.getBoundingClientRect();
   const bottom=window.innerHeight-$('audioDock').offsetHeight-12;
@@ -358,7 +395,7 @@ function markRecording(verse,scroll){
   }
  });
 }
-async function selectBook(slug,ch=1,v=1,push=true){await loadBookResources(slug);const targetCh=availableChapters.includes(ch)?ch:availableChapters[0],d=await loadChapter(targetCh);await show(targetCh,d.verses.some(x=>x.v===v)?v:d.verses[0].v,push,false,{chapterData:d})}
+async function selectBook(slug,ch=1,v=1,push=true){if(state.mode==='range')setMode('study');await loadBookResources(slug);const targetCh=availableChapters.includes(ch)?ch:availableChapters[0],d=await loadChapter(targetCh);await show(targetCh,d.verses.some(x=>x.v===v)?v:d.verses[0].v,push,false,{chapterData:d})}
 async function moveVerse(delta){
  let ch=state.chapter;const ci=availableChapters.indexOf(ch),verses=state.data?.verses||[],vi=verses.findIndex(x=>x.v===state.verse);if(vi<0)return;const ni=vi+delta;
  if(ni>=0&&ni<verses.length){await show(ch,verses[ni].v);return}if(ni<0&&ci>0){ch=availableChapters[ci-1];const d=await loadChapter(ch);await show(ch,d.verses.at(-1).v);return}if(ni>=verses.length&&ci>=0&&ci<availableChapters.length-1){ch=availableChapters[ci+1];const d=await loadChapter(ch);await show(ch,d.verses[0].v)}
@@ -371,10 +408,7 @@ $('refForm').addEventListener('submit',async e=>{
   const {slug,start,finish}=references[0];
   const single=references.length===1&&start&&start===finish&&start.verse!==null;
   if(!single){
-   const [first]=expandScriptureSelection(references,await loadScriptureIndex(),books);
-   setMode('study');
-   if(first.slug!==state.slug)await loadBookResources(first.slug);
-   await show(first.chapter,first.verse,true,true,{keepLookup:true});
+   await openRange(lookup);
   }else{
    setMode('study');
    if(slug!==state.slug)await selectBook(slug,start.chapter,start.verse);
@@ -382,7 +416,7 @@ $('refForm').addEventListener('submit',async e=>{
   }
  }catch(error){$('status').textContent=error.message}
 });
-$('book').addEventListener('change',async e=>selectBook(e.target.value));$('chapter').addEventListener('change',async e=>{const ch=+e.target.value,d=await loadChapter(ch);show(ch,d.verses[0].v,true,false)});
+$('book').addEventListener('change',async e=>selectBook(e.target.value));$('chapter').addEventListener('change',async e=>{if(state.mode==='range')setMode('study');const ch=+e.target.value,d=await loadChapter(ch);show(ch,d.verses[0].v,true,false)});
 $('copyLink').onclick=async()=>{await navigator.clipboard.writeText(location.href);$('copyLink').textContent='Copied';setTimeout(()=>$('copyLink').textContent='Copy link',1200)};
 const verseCard=$('verseCard');
 verseCard.addEventListener('mouseleave',clearAlignment);
@@ -391,8 +425,8 @@ $('prevVerse').onclick=()=>moveVerse(-1);$('nextVerse').onclick=()=>moveVerse(1)
 for(const id of ['prevChapterTop','prevChapterBottom','prevCompactChapterTop','prevCompactChapterBottom']){const el=$(id);if(el)el.onclick=()=>moveChapter(-1)}for(const id of ['nextChapterTop','nextChapterBottom','nextCompactChapterTop','nextCompactChapterBottom']){const el=$(id);if(el)el.onclick=()=>moveChapter(1)}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));applyTheme();document.addEventListener('keydown',e=>{if(state.mode!=='study'||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='ArrowLeft')moveVerse(-1);if(e.key==='ArrowRight')moveVerse(1)});
 let touchX=null;$('studyView').addEventListener('touchstart',e=>touchX=e.changedTouches[0].clientX,{passive:true});$('studyView').addEventListener('touchend',e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>70)moveVerse(dx>0?-1:1)},{passive:true});
-window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
-(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();const registry=createNarratorRegistry();await registry.restore().catch(()=>{});const audioSource=recordedAudioSource(AUDIO_BASE,registry);audioPlayer=createRecordedAudio({books,registry,source:audioSource,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:state.mode==='chronological'?(visibleChronologyPassage||refText()):state.mode==='study'?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,registry,mode:()=>state.mode,
+window.addEventListener('hashchange',async()=>{if(location.hash.startsWith('#range=')){try{await openRange(decodeURIComponent(location.hash.slice(7)),false)}catch(e){$('status').textContent=e.message}return}if(state.mode==='range')setMode('study');const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
+(async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();const registry=createNarratorRegistry();await registry.restore().catch(()=>{});const audioSource=recordedAudioSource(AUDIO_BASE,registry);audioPlayer=createRecordedAudio({books,registry,source:audioSource,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:state.mode==='range'?rangeLookup:state.mode==='chronological'?(visibleChronologyPassage||refText()):state.mode==='study'?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,registry,mode:()=>state.mode,
  currentVerse:()=>state.data&&({key:verseKey(),slug:state.slug,chapter:state.chapter}),
  openVerse:async (verse,mode)=>{
   setMode(mode,false);
@@ -401,7 +435,7 @@ window.addEventListener('hashchange',async()=>{const h=parseHash();if(!h)return;
  },
  playAssignment:(...args)=>audioPlayer.playAssignment(...args),
  stopAssignment:()=>audioPlayer.stopAssignment()});
- renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);await readingDashboard.ready;
+ renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);if(location.hash.startsWith('#range=')){try{await openRange(decodeURIComponent(location.hash.slice(7)),false)}catch(e){$('status').textContent=e.message}}await readingDashboard.ready;
  createOfflineAudioManager({source:audioSource,books,reference:()=>state,assignmentKeys:readingDashboard.assignmentKeys});
  createPersonalAudioManager(registry,books);
  $('openTodayReading').disabled=false})();

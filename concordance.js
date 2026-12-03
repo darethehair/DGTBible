@@ -231,7 +231,7 @@
  }
  form.addEventListener('submit',e=>{e.preventDefault();clearDetails();void search()});
  more.onclick=appendPage;
- back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
+ back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;if(o.range){await openRange(o.range);return}setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
  function setPicking(on){picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
  pick.onclick=()=>{setPicking(!picking);if(picking){clearDetails();++searchGeneration;rows=[];offset=0;results.replaceChildren();panel.querySelector('#wordShown').textContent='';choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
@@ -241,9 +241,9 @@
   if(!container)return false;
   kind.value=container.matches('#greek,.cv-greek')?'greek':container.matches('#translit,.cv-translit')?'roman':'english';
   const words=tokens(el.textContent);if(words.length!==1)return false;
-  const verseEl=el.closest(".chapter-verse");const vn=verseEl?Number(verseEl.id.slice(1)):state.verse;
-  origin={slug:state.slug,ch:state.chapter,v:vn||state.verse,mode:state.mode};back.hidden=false;
-  setPicking(false);void showDetails(state.slug,state.chapter,vn||state.verse,el.classList.contains("phrase-token")?[]:(el.dataset.ids||"").split(",").filter(Boolean));query.value=el.textContent.trim();panel.open=true;panel.scrollIntoView({block:'start'});void search();return true;
+  const verseEl=el.closest(".chapter-verse");const rr=verseEl?.dataset.rangeKey?.split("/");const slug=rr?.[0]||state.slug,ch=rr?+rr[1]:state.chapter,vn=rr?+rr[2]:verseEl?Number(verseEl.id.slice(1)):state.verse;
+  origin={slug,ch,v:vn||state.verse,mode:state.mode,range:state.mode==="range"?rangeLookup:null};back.hidden=false;
+  setPicking(false);void showDetails(slug,ch,vn||state.verse,el.classList.contains("phrase-token")?[]:(el.dataset.ids||"").split(",").filter(Boolean));query.value=el.textContent.trim();panel.open=true;panel.scrollIntoView({block:'start'});void search();return true;
  }
  document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()});
  document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='w'){const el=document.activeElement.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()}});
@@ -312,7 +312,7 @@
  }
  async function refreshGrammar(){
   const gen=++overlayGeneration, mode=overlay.value;
-  hideHelp();clearGrammar();combinedOptions.hidden=mode!=='combined'||!['study','chapter'].includes(state.mode);legend.replaceChildren();legend.hidden=mode==='off'||!['study','chapter'].includes(state.mode);
+  hideHelp();clearGrammar();combinedOptions.hidden=mode!=='combined'||!['study','chapter','range'].includes(state.mode);legend.replaceChildren();legend.hidden=mode==='off'||!['study','chapter','range'].includes(state.mode);
   if(legend.hidden||!state.data)return;
   legend.textContent='Loading grammar…';
   const slug=state.slug,ch=state.chapter,data=state.data,view=state.mode,vn=state.verse;
@@ -321,11 +321,12 @@
    if(gen!==overlayGeneration||slug!==state.slug||ch!==state.chapter||view!==state.mode||view==='study'&&vn!==state.verse||data!==state.data)return;
    if(!refLookup)refLookup=new Map(d.refs.map((r,i)=>[r.slice(0,3).join('/'),i]));
    const used=new Set(), combinedUsed={tense:new Set(),mood:new Set(),voice:new Set()};
-   for(const verse of data.verses){
+   for(const entry of (view==='range'?rangeRows:data.verses.map(v=>({v,ref:{slug,chapter:ch,key:slug+'/'+ch+'/'+v.v}})))){
+    const verse=entry.v;
     if(view==='study'&&verse.v!==vn)continue;
-    const root=view==='study'?document.getElementById('verseCard'):document.getElementById('v'+verse.v);
+    const root=view==='range'?document.getElementById('range-'+entry.ref.key):view==='study'?document.getElementById('verseCard'):document.getElementById('v'+verse.v);
     if(!root)continue;
-    const m=d.morphology[refLookup.get(slug+'/'+ch+'/'+verse.v)]||{};
+    const m=d.morphology[refLookup.get(entry.ref.key)]||{};
     const byId=new Map();
     for(const [i,item] of (verse.alignment?.greek||[]).entries()){
      const raw=m[i]?.[1], cat=mode==='combined'?raw||null:grammarCategory(raw,mode);

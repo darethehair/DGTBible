@@ -178,3 +178,5 @@ html[data-theme="dark"]{--variant-amber:#ffcc79}
 
 /* Audio playback uses shading only, even when reading-plan highlighting overlaps. */
 .audio-current,.audio-current.plan-current{outline:none;box-shadow:none;text-decoration:none}.chronology-verse.plan-current:not(.audio-current){box-shadow:none;background:color-mix(in srgb,var(--accent) 9%,transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+.range-verse{padding:.9rem .15rem}.range-reference{margin-bottom:.4rem;color:var(--accent);font:700 .85rem/1.4 system-ui,sans-serif}.range-reference button{font:inherit;color:inherit;border:0;background:transparent;padding:0;cursor:pointer}.range-reference button:hover{text-decoration:underline}#rangeCount{font-size:.8rem;color:var(--muted);margin:.2rem 0 .5rem}

@@ -33,8 +33,8 @@ function createReadingDashboard({books, openVerse, mode, playAssignment, stopAss
   if (!highlighted.size || !view) return;
   if (mode() === 'study' && highlighted.has(view.key)) get('verseCard').classList.add('plan-current');
   for (const node of document.querySelectorAll('.chapter-verse,.compact-verse,.chronology-verse')) {
-   const key = node.classList.contains('chronology-verse') ? node.id.slice(11)
-    : `${view.slug}/${view.chapter}/${node.id.slice(node.id.lastIndexOf('v')+1)}`;
+   const key = node.dataset.rangeKey || (node.classList.contains('chronology-verse') ? node.id.slice(11)
+    : `${view.slug}/${view.chapter}/${node.id.slice(node.id.lastIndexOf('v')+1)}`);
    if (highlighted.has(key)) node.classList.add('plan-current');
   }
  }
