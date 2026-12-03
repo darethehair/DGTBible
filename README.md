@@ -16,7 +16,7 @@ Read directly in your browser or use its **Install app** or **Add to Home Screen
 - DGT English translation stored locally alongside each verse.
 - Linked Greek/transliteration/literal/DGT highlighting across the completed books, assisted by pinned STEPBible TAGNT word data.
 - Study, Chapter, Compact, Chronological, and custom Passage reading modes with remembered layer preferences.
-- Word/phrase concordance for exact Greek, transliteration and DGT English, with occurrence highlighting; verified lexical IDs and related Greek inflections.
+- Word/phrase concordance for exact Greek, transliteration and DGT English, with occurrence highlighting; verified Strong's number lookup (e.g. `G0026`) and related Greek inflections.
 - Grammar overlays with explanatory popups, independent Greek/English font and size settings, and Standard/Wide/Full reader widths.
 - Optional inline verse numbers in Compact and Chronological modes for clean text copying; the preference is remembered.
 - Light, dark, and system themes with a remembered preference.
@@ -27,7 +27,7 @@ Read directly in your browser or use its **Install app** or **Add to Home Screen
 
 ## Word and phrase study
 
-Open **Word study / Concordance** to type a word or phrase, or pick a word from an aligned verse. Exact searches ignore case and accents, match consecutive words in order within a verse, and ignore intervening punctuation. Original-language results highlight corresponding directly aligned English occurrences. Related inflections and lexical IDs accept one word or identifier at a time. Lexical and grammar data are derived from verified pinned TAGNT tokens; uncertain matches are excluded.
+Open **Word study / Concordance** to type a word or phrase, or pick a word from an aligned verse. Exact searches ignore case and accents, match consecutive words in order within a verse, and ignore intervening punctuation. Original-language results highlight corresponding directly aligned English occurrences. Search directly by Strong's Greek number (e.g. `G0026` for ἀγάπη), or select a Greek word to inspect its verified Strong's number, gloss and grammatical morphology and find related inflections. Related inflection and Strong's searches accept one word or identifier at a time. Lexical and grammar data are derived from verified pinned TAGNT tokens; uncertain matches are excluded.
 
 ## Recorded audio
 
