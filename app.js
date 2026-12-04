@@ -1,4 +1,4 @@
-const APP_VERSION='v0.122';
+const APP_VERSION='v0.123';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -150,7 +150,7 @@ function goToChapterVerse(v){
  state.verse=v;$('ref').value=refText();renderGrid();history.pushState(null,'',hashRef());
  requestAnimationFrame(()=>document.getElementById('v'+v)?.scrollIntoView({behavior:'smooth',block:'start'}));
 }
-function renderGrid(){const g=$('verseGrid');g.innerHTML='';for(const x of state.data.verses){const b=document.createElement('button');b.textContent=x.v;b.className=x.v===state.verse?'active':'';b.onclick=()=>state.mode==='chapter'?goToChapterVerse(x.v):show(state.chapter,x.v,true,true);g.appendChild(b)}}
+function renderGrid(){const selector=$('verse');const values=state.data.verses.map(x=>String(x.v));if(selector.options.length!==values.length||values.some((v,i)=>selector.options[i].value!==v)){selector.replaceChildren(...values.map(v=>new Option(v,v)))}selector.value=String(state.verse);selector.disabled=false;const g=$('verseGrid');g.innerHTML='';for(const x of state.data.verses){const b=document.createElement('button');b.textContent=x.v;b.className=x.v===state.verse?'active':'';b.onclick=()=>state.mode==='chapter'?goToChapterVerse(x.v):show(state.chapter,x.v,true,true);g.appendChild(b)}}
 function updateChapterNav(){
  const i=availableChapters.indexOf(state.chapter),pd=i<=0,nd=i<0||i>=availableChapters.length-1;
  for(const id of ['prevChapterTop','prevChapterBottom','prevCompactChapterTop','prevCompactChapterBottom']){const el=$(id);if(el)el.disabled=pd}
@@ -430,6 +430,7 @@ $('refForm').addEventListener('submit',async e=>{
   }
  }catch(error){$('status').textContent=error.message}
 });
+$('verse').addEventListener('change',async e=>{const v=Number(e.target.value);if(state.mode==='range'||state.mode==='chronological')setMode('study');if(state.mode==='chapter')goToChapterVerse(v);else await show(state.chapter,v,true,true)});
 $('book').addEventListener('change',async e=>selectBook(e.target.value));$('chapter').addEventListener('change',async e=>{if(state.mode==='range')setMode('study');const ch=+e.target.value,d=await loadChapter(ch);show(ch,d.verses[0].v,true,false)});
 $('copyLink').onclick=async()=>{await navigator.clipboard.writeText(location.href);$('copyLink').textContent='Copied';setTimeout(()=>$('copyLink').textContent='Copy link',1200)};
 const verseCard=$('verseCard');
