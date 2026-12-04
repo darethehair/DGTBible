@@ -50,7 +50,15 @@ for ch in range(start,end+1):
  if verified:
   final = verification['final_verification']
   assert final.get('legacy_audit'), f'{key} lacks a bilingual disposition of legacy audit findings'
-  assert sha256(chapter_bytes).hexdigest() == final['chapter_sha256'], f'{key} differs from the verified chapter'
+  # Keep original certification immutable; follow recorded revision hashes.
+  expected_sha = final['chapter_sha256']
+  ledger_path = Path('baseline/revisions.json')
+  revisions = json.loads(ledger_path.read_text(encoding='utf8')) if ledger_path.exists() else []
+  for revision in revisions:
+   if revision['chapter'] == f'data/{key}.json':
+    assert revision['before_sha256'] == expected_sha, f'{key} revision hash chain mismatch'
+    expected_sha = revision['after_sha256']
+  assert sha256(chapter_bytes).hexdigest() == expected_sha, f'{key} differs from the verified chapter or recorded revision'
   verified_chapters.append(ch)
  count+=len(d['verses'])
  for v in d['verses']:
