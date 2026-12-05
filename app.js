@@ -1,4 +1,4 @@
-const APP_VERSION='v0.125';
+const APP_VERSION='v0.126';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -91,8 +91,10 @@ function transliterateGreek(s){
  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').split('').map(c=>map[c]??c).join('');
 }
 function hashRef(){return '#'+state.slug+'.'+state.chapter+'.'+state.verse}
-function parseHash(){
- const m=location.hash.match(/^#([^.]+)\.(\d+)\.(\d+)$/i);if(!m)return null;
+function rememberLocation(hash=hashRef()){try{localStorage.setItem('dgt-last-reference',hash)}catch{}}
+function savedLocation(){try{return localStorage.getItem('dgt-last-reference')||''}catch{return ''}}
+function parseHash(hash=location.hash){
+ const m=hash.match(/^#([^.]+)\.(\d+)\.(\d+)$/i);if(!m)return null;
  const slug=m[1].toLowerCase();return books.some(b=>b.slug===slug)?{slug,chapter:+m[2],verse:+m[3]}:null;
 }
 async function loadCatalog(){
@@ -125,6 +127,7 @@ function setMode(mode,restore=true){
  if(mode!=='range')++rangeGeneration;
  queueMicrotask(()=>window.refreshDgtGrammar?.());
  const changed=state.mode!==mode;
+ if(changed&&state.mode==='range'&&mode!=='range'&&state.data){$('ref').value=refText();rememberLocation();if(location.hash.startsWith('#range='))history.replaceState(null,'',hashRef());}
  state.mode=mode;if(mode!=='study')clearStudyManuscript();localStorage.setItem('dgt-mode',mode==='range'?'study':mode);$('rangeView').hidden=mode!=='range';$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological'||mode==='range';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  if(state.data){if(mode==='range'){renderRange()}else if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
@@ -177,7 +180,7 @@ function renderStudy(){
  void refreshStudyManuscript();
 }
 function goToChapterVerse(v){
- state.verse=v;$('ref').value=refText();renderGrid();history.pushState(null,'',hashRef());
+ state.verse=v;$('ref').value=refText();renderGrid();rememberLocation();history.pushState(null,'',hashRef());
  requestAnimationFrame(()=>document.getElementById('v'+v)?.scrollIntoView({behavior:'smooth',block:'start'}));
 }
 function renderGrid(){const selector=$('verse');const values=state.data.verses.map(x=>String(x.v));if(selector.options.length!==values.length||values.some((v,i)=>selector.options[i].value!==v)){selector.replaceChildren(...values.map(v=>new Option(v,v)))}selector.value=String(state.verse);selector.disabled=false;const g=$('verseGrid');g.innerHTML='';for(const x of state.data.verses){const b=document.createElement('button');b.textContent=x.v;b.className=x.v===state.verse?'active':'';b.onclick=()=>state.mode==='chapter'?goToChapterVerse(x.v):show(state.chapter,x.v,true,true);g.appendChild(b)}}
@@ -241,7 +244,7 @@ async function openRange(lookup, push=true){
  if(rows.some(row=>!row.v))throw Error('A requested verse is unavailable.');
  const first=refs[0];applyBookResources(resources.get(first.slug));Object.assign(state,{chapter:first.chapter,verse:first.verse,data:chapters.get(first.slug+'/'+first.chapter)});
  rangeRows=rows;rangeLookup=lookup.trim();$('ref').value=rangeLookup;$('chapter').value=String(first.chapter);$('status').textContent='';renderGrid();setMode('range');audioPlayer?.syncPassage();
- const hash='#range='+encodeURIComponent(rangeLookup);
+ const hash='#range='+encodeURIComponent(rangeLookup);rememberLocation(hash);
  if(push&&location.hash!==hash)history.pushState(null,'',hash);
  $('rangeView').scrollIntoView({block:'start'});
 }
@@ -383,7 +386,7 @@ async function show(ch,v,push=true,scroll=true,{valid=()=>true,keepLookup=false,
   if(!data.verses.some(x=>x.v===v))throw new Error(`${state.book} ${ch}:${v} is not loaded.`);
   Object.assign(state,{data,chapter:ch,verse:v});
   $('status').textContent='';
-  if(!keepLookup)$('ref').value=refText();
+  $('ref').value=refText();rememberLocation();
   $('chapter').value=String(ch);$('chapterTitle').textContent=`${state.book} ${ch}`;
   renderGrid();
   if(state.mode==='study')renderStudy();
@@ -407,7 +410,7 @@ async function followRecording(verse,valid){
  try{
   if(state.mode==='range'&&rangeRows.some(row=>row.ref.key===verse.key)){if(valid())audioPlayer?.mark();return}
   if(state.mode==='range')setMode('study');
-  const options={valid,keepLookup:true,following:true};
+  const options={valid,following:true};
   if(verse.slug!==state.slug){
    const resources=await fetchBookResources(verse.slug);
    if(!valid())return;
@@ -480,7 +483,7 @@ window.addEventListener('hashchange',async()=>{if(location.hash.startsWith('#ran
  },
  playAssignment:(...args)=>audioPlayer.playAssignment(...args),
  stopAssignment:()=>audioPlayer.stopAssignment()});
- renderLayerControls();const h=parseHash();await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);if(location.hash.startsWith('#range=')){try{await openRange(decodeURIComponent(location.hash.slice(7)),false)}catch(e){$('status').textContent=e.message}}await readingDashboard.ready;
+ renderLayerControls();const initialHash=location.hash||savedLocation();const h=parseHash(initialHash);await loadBookResources(h?.slug||'john');setMode(state.mode);await show(h?.chapter||availableChapters[0],h?.verse||1,false,false);if(initialHash.startsWith('#range=')){try{await openRange(decodeURIComponent(initialHash.slice(7)),false)}catch(e){$('status').textContent=e.message}}if(!location.hash)history.replaceState(null,'',state.mode==='range'?'#range='+encodeURIComponent(rangeLookup):hashRef());await readingDashboard.ready;
  createOfflineAudioManager({source:audioSource,books,reference:()=>state,assignmentKeys:readingDashboard.assignmentKeys});
  createPersonalAudioManager(registry,books);
  $('openTodayReading').disabled=false})();
