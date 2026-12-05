@@ -56,7 +56,7 @@ def browser_test(browser,port):
     exe=shutil.which("geckodriver" if browser=="firefox" else "chromedriver")
     if not exe:
         raise RuntimeError("WebDriver not available: "+browser)
-    proc=subprocess.Popen([exe,"--port",str(port)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    proc=subprocess.Popen([exe,"--port="+str(port)],stdout=subprocess.DEVNULL,stderr=None)
     endpoint="http://127.0.0.1:"+str(port)
     sid=None
     def call(method,path,body=None):
