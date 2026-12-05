@@ -1,0 +1,17 @@
+name: Verify live DGTBible manuscript integration
+on:
+  push:
+    branches: [experimental-manuscripts]
+    paths:
+      - .github/workflows/verify-live-manuscripts.yml
+      - scripts/verify-live-manuscripts.py
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check live Pages and Firefox/Chromium interaction
+        run: python scripts/verify-live-manuscripts.py
