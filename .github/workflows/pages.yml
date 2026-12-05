@@ -209,6 +209,24 @@ jobs:
           test -f data/acts/28.json
       - name: Build derived concordance
         run: python scripts/build-concordance.py
+      - name: Test manuscript engine and integration syntax
+        run: |
+          node --check app.js
+          node --check sw.js
+          for f in manuscript-engine/*.mjs; do node --check "$f"; done
+          node manuscript-engine/test.mjs
+          python scripts/build-sinaiticus-index.py --self-test
+      - name: Cache pinned manuscript line index
+        id: manuscript-cache
+        uses: actions/cache@v4
+        with:
+          path: manuscript-engine/data
+          key: sinaiticus-v195-${{ hashFiles('scripts/build-sinaiticus-index.py', 'data/books.json') }}
+      - name: Build compact NT manuscript index
+        if: steps.manuscript-cache.outputs.cache-hit != 'true'
+        run: python scripts/build-sinaiticus-index.py
+      - name: Verify NT manuscript index
+        run: python scripts/build-sinaiticus-index.py --verify
       - uses: actions/configure-pages@v5
       - name: Verify protected data immediately before artifact upload
         run: python "$RUNNER_TEMP/check-reviewed-baseline.py" --root "$GITHUB_WORKSPACE"

@@ -46,3 +46,9 @@ Personal narrator import and export use [zip.js 2.8.11](https://github.com/gilda
 ## Grammar visualization inspiration
 
 The optional combined verb overlay was inspired by Biblearc EQUIP's [A Method to Mark the Greek Text](https://s3.amazonaws.com/cdn.gospelpaths.com/tenants/5/1668631913297-AMETHODTOMARKTHEGREEKTEXT.pdf). DGTBible uses independently authored software, explanations, and colour palettes with its existing TAGNT morphology data. The reference document and its graphics are not distributed as part of DGTBible.
+
+## Optional Codex Sinaiticus manuscript viewer
+
+Physical-line index derived from *A Transcription of the Codex Sinaiticus*, v1.95 (30 August 2024), Codex Sinaiticus Project / ITSEE, University of Birmingham. Pinned XML: https://github.com/itsee-birmingham/codex-sinaiticus/blob/af1633b5102cbe6200e79053cc618ac447e1bb16/sinaiticus_full_v195.xml . The source permits noncommercial reuse with attribution and ShareAlike; the generated manuscript-engine/data/ index is CC BY-NC-SA 3.0, https://creativecommons.org/licenses/by-nc-sa/3.0/ . The index contains physical line locations, not the transcription's text.
+
+Photographs: Codex Sinaiticus Project via Theosis Library (https://theosislibrary.com/sources/), CC BY-NC-SA 3.0 for academic/noncommercial study as identified by that provider. Photographs are not bundled. Crop geometry is approximate and may include adjacent words; it does not modify SBLGNT or DGT. See manuscript-engine/README.md for details. The independently authored engine and Bible app retain their existing software licensing.

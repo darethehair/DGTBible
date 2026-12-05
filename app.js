@@ -1,4 +1,4 @@
-const APP_VERSION='v0.124';
+const APP_VERSION='v0.125';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -28,6 +28,35 @@ const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStora
 let rangeRows=[],rangeLookup='',rangeGeneration=0;
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
 const $=id=>document.getElementById(id);
+// Optional manuscript display: no module, coordinate index or photo fetch while off.
+let manuscriptModule=null,manuscriptViewer=null,manuscriptTicket=0,manuscriptKey='';
+const manuscriptToggle=$('showManuscript'),manuscriptPanel=$('manuscriptPanel'),manuscriptContent=$('manuscriptContent');
+if(manuscriptToggle)manuscriptToggle.checked=false;
+function clearStudyManuscript(){
+ manuscriptTicket++;manuscriptKey='';manuscriptViewer?.clear();
+ if(manuscriptPanel)manuscriptPanel.hidden=true;
+ if(manuscriptContent)manuscriptContent.replaceChildren();
+}
+async function refreshStudyManuscript(){
+ if(!manuscriptToggle||!manuscriptPanel||!manuscriptContent)return;
+ if(!manuscriptToggle.checked||state.mode!=='study'||!state.data){clearStudyManuscript();return}
+ const ref={slug:state.slug,book:state.book,chapter:state.chapter,verse:state.verse};
+ const key=ref.slug+'/'+ref.chapter+'/'+ref.verse;
+ if(key===manuscriptKey&&!manuscriptPanel.hidden)return;
+ const ticket=++manuscriptTicket;manuscriptKey=key;
+ manuscriptPanel.hidden=false;manuscriptViewer?.clear();manuscriptContent.textContent='Locating manuscript…';
+ try{
+  if(!manuscriptModule)manuscriptModule=import('./manuscript-engine/study.mjs').catch(e=>{manuscriptModule=null;throw e});
+  const mod=await manuscriptModule;
+  if(ticket!==manuscriptTicket||!manuscriptToggle.checked||state.mode!=='study')return;
+  if(!manuscriptViewer)manuscriptViewer=mod.mountStudyManuscript(manuscriptContent);
+  await manuscriptViewer.show(ref);
+ }catch(e){
+  if(ticket===manuscriptTicket){manuscriptContent.textContent='Manuscript unavailable. Bible text remains available.';manuscriptKey='';console.warn('Manuscript:',e)}
+ }
+}
+manuscriptToggle?.addEventListener('change',()=>void refreshStudyManuscript());
+window.addEventListener('online',()=>{manuscriptKey='';void refreshStudyManuscript()});
 // Shared preference for continuous reading; keep verse elements and audio anchors intact.
 (function initContinuousVerseNumbers(){
  const controls=[...document.querySelectorAll('[data-continuous-verse-numbers]')];
@@ -96,7 +125,7 @@ function setMode(mode,restore=true){
  if(mode!=='range')++rangeGeneration;
  queueMicrotask(()=>window.refreshDgtGrammar?.());
  const changed=state.mode!==mode;
- state.mode=mode;localStorage.setItem('dgt-mode',mode==='range'?'study':mode);$('rangeView').hidden=mode!=='range';$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological'||mode==='range';
+ state.mode=mode;if(mode!=='study')clearStudyManuscript();localStorage.setItem('dgt-mode',mode==='range'?'study':mode);$('rangeView').hidden=mode!=='range';$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological'||mode==='range';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  if(state.data){if(mode==='range'){renderRange()}else if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
 }
@@ -145,6 +174,7 @@ function renderStudy(){
  const notes=verse.notes||[];$('notesWrap').hidden=!notes.length;$('notes').innerHTML=notes.map(n=>`<p>${esc(n)}</p>`).join('');
  const ai=$('alignmentNotice');ai.hidden=!!verse.alignment;ai.textContent=verse.alignment?'':'Word alignment for this verse has not yet been manually curated.';
  const ci=availableChapters.indexOf(state.chapter),first=state.data.verses[0].v,last=state.data.verses.at(-1).v;$('prevVerse').disabled=ci===0&&state.verse===first;$('nextVerse').disabled=ci===availableChapters.length-1&&state.verse===last;$('studyPosition').textContent=refText();
+ void refreshStudyManuscript();
 }
 function goToChapterVerse(v){
  state.verse=v;$('ref').value=refText();renderGrid();history.pushState(null,'',hashRef());
@@ -438,7 +468,7 @@ verseCard.addEventListener('mouseleave',clearAlignment);
 verseCard.addEventListener('click',e=>{if(!e.target.closest('.align-token'))clearAlignment()});
 $('prevVerse').onclick=()=>moveVerse(-1);$('nextVerse').onclick=()=>moveVerse(1);
 for(const id of ['prevChapterTop','prevChapterBottom','prevCompactChapterTop','prevCompactChapterBottom']){const el=$(id);if(el)el.onclick=()=>moveChapter(-1)}for(const id of ['nextChapterTop','nextChapterBottom','nextCompactChapterTop','nextCompactChapterBottom']){const el=$(id);if(el)el.onclick=()=>moveChapter(1)}
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));applyTheme();document.addEventListener('keydown',e=>{if(state.mode!=='study'||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='ArrowLeft')moveVerse(-1);if(e.key==='ArrowRight')moveVerse(1)});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));applyTheme();document.addEventListener('keydown',e=>{if(state.mode!=='study'||document.querySelector('.ms-dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='ArrowLeft')moveVerse(-1);if(e.key==='ArrowRight')moveVerse(1)});
 let touchX=null;$('studyView').addEventListener('touchstart',e=>touchX=e.changedTouches[0].clientX,{passive:true});$('studyView').addEventListener('touchend',e=>{if(touchX==null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>70)moveVerse(dx>0?-1:1)},{passive:true});
 window.addEventListener('hashchange',async()=>{if(location.hash.startsWith('#range=')){try{await openRange(decodeURIComponent(location.hash.slice(7)),false)}catch(e){$('status').textContent=e.message}return}if(state.mode==='range')setMode('study');const h=parseHash();if(!h)return;if(h.slug!==state.slug)await selectBook(h.slug,h.chapter,h.verse,false);else show(h.chapter,h.verse,false,false)});
 (async()=>{$('appVersion').textContent=APP_VERSION;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');await loadCatalog();const registry=createNarratorRegistry();await registry.restore().catch(()=>{});const audioSource=recordedAudioSource(AUDIO_BASE,registry);audioPlayer=createRecordedAudio({books,registry,source:audioSource,reader:{follow:followRecording,mark:markRecording},reference:()=>({slug:state.slug,text:state.mode==='range'?rangeLookup:state.mode==='chronological'?(visibleChronologyPassage||refText()):state.mode==='study'?refText():`${state.book} ${state.chapter}`})});readingDashboard=createReadingDashboard({books,registry,mode:()=>state.mode,
