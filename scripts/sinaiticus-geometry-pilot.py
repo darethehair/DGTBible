@@ -1,5 +1,8 @@
-"""Ten-page Sinaiticus geometry benchmark; no production data changes."""
+"""Fixed regression or independent 50-folio benchmark; no production data changes."""
 import html
+import argparse
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 import re
@@ -37,10 +40,56 @@ def sample():
       "Q82-1r": "romans-1-Q82_1r_B549.jpg",
     }.items())
 
-def run():
+def independent_sample():
+    # Use published chapter links, not guessed photograph filenames. Select
+    # by physical page position BEFORE running any detector. Exclude both
+    # sides of original training leaves, and the earlier calibrated leaves.
+    excluded = {pid[:-1] for pid, _ in sample()}
+    catalog = fetch(BASE + "/collections/sinaiticus").decode("utf-8", "replace")
+    links = sorted({urljoin(BASE, x) for x in re.findall(
+        r'href=["\x27]([^"\x27]*?/library/verified-sinaiticus-[^"\x27]+)["\x27]', catalog, re.I
+    ) if urljoin(BASE,x).startswith(BASE+"/library/")})
+    if not links:
+        raise RuntimeError("No published chapter inventory")
+    # Bounded requests to published chapter pages. Select evenly across the
+    # physical manuscript, including both recto and verso, independently
+    # of pixel quality and the detector's outcome.
+    def scan(url):
+        try:
+            doc = fetch(url).decode("utf-8", "replace")
+            return PATTERN.findall(doc), None
+        except Exception as e:
+            return [], (url,str(e))
+    pages = {}
+    errors = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for matches,error in pool.map(scan,links):
+            if error:
+                errors.append(error)
+            for name,quire,folio in matches:
+                pid = f"Q{quire}-{folio.lower()}"
+                if pid[:-1] not in excluded:
+                    pages.setdefault(pid,name)
+    def physical(pid):
+        m = re.fullmatch(r'Q(\d+)-(\d+)([rv])',pid)
+        return int(m[1]),int(m[2]),m[3]
+    ordered = sorted(pages,key=physical)
+    if len(ordered)<50:
+        raise RuntimeError(f"Only {len(ordered)} eligible folios; cannot test 50")
+    chosen = [ordered[(i*len(ordered)+len(ordered)//2)//50] for i in range(50)]
+    assert len(set(chosen))==50 and not any(p[:-1] in excluded for p in chosen)
+    inventory = {"chapter_links":len(links),"chapter_errors":errors,
+                 "eligible_folios":len(ordered),"excluded_leaves":sorted(excluded),
+                 "selection_rule":"midpoint of 50 equal physical-order strata",
+                 "selected":[{"page":p,"name":pages[p]} for p in chosen]}
+    (OUT/"sample.json").write_text(json.dumps(inventory,indent=2))
+    print("INDEPENDENT SAMPLE",json.dumps({k:v for k,v in inventory.items() if k!="chapter_errors"}),flush=True)
+    return [(p,pages[p]) for p in chosen]
+
+def run(independent=False):
     start = time.perf_counter()
     rows = []
-    selection = sample()
+    selection = independent_sample() if independent else sample()
     discovery = time.perf_counter() - start
     with tempfile.TemporaryDirectory() as temp:
         pixel_file = Path(temp) / "pixels.rgba"
@@ -64,13 +113,28 @@ def run():
             except Exception as exc:
                 item["error"] = str(exc)
                 item.setdefault("download_s",round(time.perf_counter()-t,3))
+            # Independent reporting gate: don't equate 49 generated edges
+            # with evidence of 48 actual ink lines. Flag weak row support,
+            # uncertain gutters, or a very wide crop for visual review.
+            support = item.get("row_support",[])
+            gutters = item.get("gutter_ratios",[])
+            bounds = item.get("column_bounds",[])
+            flags = []
+            if item.get("full_rows")!=4: flags.append("incomplete fit")
+            if len(support)!=4 or min(support,default=0)<42: flags.append("weak row support")
+            if gutters and max(gutters)>.2: flags.append("weak gutter")
+            if any(b-a>180 for a,b in bounds): flags.append("wide column")
+            if item.get("geometry",{}).get("profile") not in (None,"standard"): flags.append("adaptive contrast")
+            item["review_flags"]=flags
             rows.append(item)
             print(json.dumps({k:v for k,v in item.items() if k!="geometry"}),flush=True)
     summary = {
-      "algorithm":"joint-gutters-adaptive-v2","requested":10,"attempted":len(rows),
+      "algorithm":"joint-gutters-adaptive-v2","sample":"independent" if independent else "regression","requested":50 if independent else 10,"attempted":len(rows),
       "downloaded":sum("image_size" in x for x in rows),
       "column_detection_pass":sum("geometry" in x for x in rows),
       "all_four_row_fits_pass":sum(x.get("full_rows")==4 for x in rows),
+      "unflagged_full_fits":sum(x.get("full_rows")==4 and not x["review_flags"] for x in rows),
+      "flagged_pages":sum(bool(x["review_flags"]) for x in rows),
       "discovery_s":round(discovery,3),
       "download_s":round(sum(x.get("download_s",0) for x in rows),3),
       "processing_s":round(sum(x.get("processing_s",0) for x in rows),3),
@@ -81,8 +145,8 @@ def run():
     # Review the actual remote photographs with SVG overlays. No photos
     # are uploaded or redistributed in this artifact.
     parts = ['<!doctype html><meta charset="utf-8"><title>Sinaiticus geometry pilot</title><style>body{font:16px system-ui;background:#eee;color:#222}article{display:inline-block;vertical-align:top;width:min(45vw,650px);margin:1em}.photo{position:relative}.photo img{width:100%;display:block}.photo svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}</style><h1>Sinaiticus geometry pilot</h1><p>Codex Sinaiticus Project / Theosis Library · CC BY-NC-SA 3.0. Remote originals, approximate detected column and line edges. Green = fitted rows; orange = estimated rows.</p><pre>'+html.escape(json.dumps(summary,indent=2))+'</pre>']
-    for item in rows:
-        parts.append('<article><h2>'+html.escape(item["page"])+'</h2><p>'+html.escape(item.get("error",str(item.get("full_rows",0))+" / 4 fitted columns"))+'</p><div class="photo"><img src="'+html.escape(item["url"],quote=True)+'"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none">')
+    for item in sorted(rows,key=lambda x:(not bool(x["review_flags"]),x["page"])):
+        parts.append('<article><h2>'+html.escape(item["page"])+'</h2><p>'+html.escape(item.get("error",str(item.get("full_rows",0))+" / 4 fitted columns")+" | "+(", ".join(item["review_flags"]) or "no automated review flags"))+'</p><div class="photo"><img src="'+html.escape(item["url"],quote=True)+'"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none">')
         for c in item.get("geometry",{}).get("columns",[]):
             color = "#13a03b" if c.get("rows") else "#f18d00"
             parts.append(f'<rect x="{c["x"]}" y="{c["top"]}" width="{c["width"]}" height="{c["bottom"]-c["top"]}" fill="none" stroke="{color}" stroke-width="2"/>')
@@ -97,4 +161,6 @@ def run():
             dest.write("## Sinaiticus geometry pilot\n\n"+ "\n".join(f"- **{k}:** {v}" for k,v in summary.items())+"\n")
 
 if __name__ == "__main__":
-    run()
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--independent",action="store_true")
+    run(parser.parse_args().independent)

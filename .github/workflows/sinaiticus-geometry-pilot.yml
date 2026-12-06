@@ -22,9 +22,9 @@ jobs:
         with:
           node-version: '22'
       - run: pip install Pillow
-      - run: python scripts/sinaiticus-geometry-pilot.py
+      - run: python scripts/sinaiticus-geometry-pilot.py --independent
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sinaiticus-geometry-pilot
+          name: sinaiticus-geometry-independent-50
           path: geometry-pilot/
