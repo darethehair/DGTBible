@@ -41,49 +41,39 @@ def sample():
     }.items())
 
 def independent_sample():
-    # Use published chapter links, not guessed photograph filenames. Select
-    # by physical page position BEFORE running any detector. Exclude both
-    # sides of original training leaves, and the earlier calibrated leaves.
+    # Use the production index builder and pinned TEI blob to determine
+    # membership, not a folio-number range or a filename prefix.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("nt_index", ROOT/"scripts/build-sinaiticus-index.py")
+    index = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(index)
+    raw = index.get(index.XML_URL,90)
+    actual = hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    if actual != index.BLOB:
+        raise ValueError("Pinned source blob mismatch: "+actual)
+    by_book, physical_pages, hints = index.index_source(raw.decode("utf-8-sig"))
+    # Every candidate must have at least one NT verse-to-line mapping.
+    nt_pages = {g["page"] for verses in by_book.values() for v in verses.values() for g in v["groups"]}
     excluded = {pid[:-1] for pid, _ in sample()}
-    catalog = fetch(BASE + "/collections/sinaiticus").decode("utf-8", "replace")
-    links = sorted({urljoin(BASE, x) for x in re.findall(
-        r'href=["\x27]([^"\x27]*?/library/verified-sinaiticus-[^"\x27]+)["\x27]', catalog, re.I
-    ) if urljoin(BASE,x).startswith(BASE+"/library/")})
-    if not links:
-        raise RuntimeError("No published chapter inventory")
-    # Bounded requests to published chapter pages. Select evenly across the
-    # physical manuscript, including both recto and verso, independently
-    # of pixel quality and the detector's outcome.
-    def scan(url):
-        try:
-            doc = fetch(url).decode("utf-8", "replace")
-            return PATTERN.findall(doc), None
-        except Exception as e:
-            return [], (url,str(e))
-    pages = {}
-    errors = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for matches,error in pool.map(scan,links):
-            if error:
-                errors.append(error)
-            for name,quire,folio in matches:
-                pid = f"Q{quire}-{folio.lower()}"
-                if pid[:-1] not in excluded:
-                    pages.setdefault(pid,name)
+    excluded.update(["Q37-7","Q38-5","Q39-4","Q40-3","Q41-1","Q42-3","Q43-2","Q43-8","Q44-6","Q45-5","Q46-3","Q57-1","Q57-8","Q58-6","Q60-1","Q61-7","Q63-5","Q64-4","Q65-2","Q66-1","Q66-7","Q67-5","Q68-4","Q69-2","Q69-8","Q70-7","Q71-5","Q72-3","Q74-3","Q75-1","Q75-7","Q76-7","Q77-6","Q78-4","Q79-3","Q80-4","Q81-2","Q82-6","Q83-5","Q84-3","Q85-1","Q85-8","Q86-6","Q87-5","Q88-3","Q89-1","Q89-8","Q90-7","Q91-5","Q93-4"])
+    photos = index.inventory(by_book)
+    pages = {pid: urls[0][len(IMAGE_ROOT):] for pid,urls in photos.items()
+             if pid in nt_pages and pid[:-1] not in excluded and urls and urls[0].startswith(IMAGE_ROOT)}
     def physical(pid):
         m = re.fullmatch(r'Q(\d+)-(\d+)([rv])',pid)
         return int(m[1]),int(m[2]),m[3]
     ordered = sorted(pages,key=physical)
     if len(ordered)<50:
-        raise RuntimeError(f"Only {len(ordered)} eligible folios; cannot test 50")
+        raise RuntimeError(f"Only {len(ordered)} eligible NT folios; cannot test 50")
     chosen = [ordered[(i*len(ordered)+len(ordered)//2)//50] for i in range(50)]
-    assert len(set(chosen))==50 and not any(p[:-1] in excluded for p in chosen)
-    inventory = {"chapter_links":len(links),"chapter_errors":errors,
+    assert len(set(chosen))==50
+    assert all(p in nt_pages and p[:-1] not in excluded for p in chosen)
+    inventory = {"source_blob":actual,"nt_folios":len(nt_pages),
                  "eligible_folios":len(ordered),"excluded_leaves":sorted(excluded),
-                 "selection_rule":"midpoint of 50 equal physical-order strata",
-                 "selected":[{"page":p,"name":pages[p]} for p in chosen]}
+                 "selection_rule":"midpoint of 50 equal physical-order strata within pinned NT verse index",
+                 "selected":[{"page":p,"name":pages[p],"nt_books":sorted({s for s,c in hints[p]})} for p in chosen]}
     (OUT/"sample.json").write_text(json.dumps(inventory,indent=2))
-    print("INDEPENDENT SAMPLE",json.dumps({k:v for k,v in inventory.items() if k!="chapter_errors"}),flush=True)
+    print("INDEPENDENT SAMPLE",json.dumps(inventory),flush=True)
     return [(p,pages[p]) for p in chosen]
 
 def run(independent=False):
@@ -129,7 +119,7 @@ def run(independent=False):
             rows.append(item)
             print(json.dumps({k:v for k,v in item.items() if k!="geometry"}),flush=True)
     summary = {
-      "algorithm":"joint-gutters-adaptive-v2","sample":"independent" if independent else "regression","requested":50 if independent else 10,"attempted":len(rows),
+      "algorithm":"joint-gutters-adaptive-v2","sample":"independent-nt-only" if independent else "regression","requested":50 if independent else 10,"attempted":len(rows),
       "downloaded":sum("image_size" in x for x in rows),
       "column_detection_pass":sum("geometry" in x for x in rows),
       "all_four_row_fits_pass":sum(x.get("full_rows")==4 for x in rows),
