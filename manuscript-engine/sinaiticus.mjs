@@ -1,6 +1,7 @@
 import {createEngine,result} from './engine.mjs';
 import {sinaiticus} from './providers.mjs';
 import {detectInk,fallbackGeometry,calibratedQ802v} from './ink.mjs';
+import {matchGeometry,SOURCE_BLOB} from './precomputed.mjs';
 import {ntBookIds} from './sinaiticus-lines.mjs';
 const known={
  'Q80-2v':calibratedQ802v,
@@ -10,6 +11,11 @@ const known={
  'Q81-4r':{xs:[75,250,426,601],width:148,top:190,bottom:786}
 };
 const BOOKS=new Map(),PHOTOS=new Map();
+let geometryPromise=null;
+function loadGeometry(){
+ if(!geometryPromise)geometryPromise=fetch(new URL('./geometry-index.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('No precomputed geometry');return r.json()}).then(g=>{if(g.schema!==1||g.source_blob!==SOURCE_BLOB)throw Error('Unexpected geometry index');return g}).catch(()=>{geometryPromise=null;return null});
+ return geometryPromise;
+}
 function remember(cache,key,value,limit){cache.set(key,value);if(cache.size>limit)cache.delete(cache.keys().next().value);return value}
 async function loadBook(slug){
  if(!Object.hasOwn(ntBookIds,slug))throw Error('Unknown New Testament book.');
@@ -22,15 +28,20 @@ function probe(url,cors){return new Promise(resolve=>{const im=new Image();let d
 async function photograph(pid,info){
  if(PHOTOS.has(pid))return PHOTOS.get(pid);
  const pending=(async()=>{
-  const urls=[...new Set([...(info?.urls||[]),...(info?.candidates||[])])].filter(allowed);
+  const index=await loadGeometry();
+  const preferred=index?.pages?.[pid]?.url;
+  const published=[...(info?.urls||[]),...(info?.candidates||[])];
+  const urls=[...new Set([...(allowed(preferred)&&preferred.includes('-'+pid.replace('-','_')+'_')?[preferred]:[]),...published])].filter(allowed);
   for(const url of urls){
    // A normal image can display even when the image host disallows canvas access.
-   let im=await probe(url,true),canvasReadable=!!im;
-   if(!im)im=await probe(url,false);
+   let im=await probe(url,url!==preferred),canvasReadable=!!im&&url!==preferred;
+   if(!im&&url!==preferred)im=await probe(url,false);
    if(!im)continue;
    let geometry=known[pid]||fallbackGeometry(pid),method=known[pid]?'folio calibration (approximate)':'conservative estimated layout (approximate)';
-   if(canvasReadable)try{const detected=detectInk(im,pid);geometry=detected;method=detected.columns.every(c=>c.rows?.length===49)?'automatic ink rows (approximate)':'automatic ink columns / estimated rows'}catch{}
-   return {url,width:im.naturalWidth,height:im.naturalHeight,geometry,method,verified:info.urls?.includes(url)??false}
+   const precomputed=matchGeometry(index,pid,url,im.naturalWidth,im.naturalHeight,geometry);
+   if(precomputed){geometry=precomputed;method='precomputed geometry (approximate)';}
+   else if(canvasReadable)try{const detected=detectInk(im,pid);geometry=detected;method=detected.columns.every(c=>c.rows?.length===49)?'automatic ink rows (approximate)':'automatic ink columns / estimated rows'}catch{}
+   return {url,width:im.naturalWidth,height:im.naturalHeight,geometry,method,verified:info?.urls?.includes(url)||!!precomputed}
   }
   return null
  })();

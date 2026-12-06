@@ -20,3 +20,18 @@ const john=sinaiticus([{page:'Q80-2v',column:2,lines:[42,43,44]}],{'Q80-2v':{url
 assert.equal(john[0].regions[0].x,.442);
 assert.equal(john[0].regions[0].w,.151);
 console.log('PASS: conservative fallback column bounds and folio 248v calibration');
+
+import {matchGeometry,SOURCE_BLOB,columnForLine} from './precomputed.mjs';
+const short={x:600,width:55,top:181,bottom:194,rows:[181,194],quality:'visual-calibration'};
+const sampleIndex={schema:1,source_blob:SOURCE_BLOB,pages:{'Q76-2r':{url:'https://example.org/matt.jpg',image_size:[1414,1465],columns:[null,null,null,short]}}};
+const base=fallbackGeometry('Q76-2r');
+const matched=matchGeometry(sampleIndex,'Q76-2r','https://example.org/matt.jpg',1414,1465,base);
+assert.equal(matched.columns[3].quality,'visual-calibration');
+assert.equal(columnForLine(matched.columns[3],2).quality,'estimated');
+assert.equal(matchGeometry(sampleIndex,'Q76-2r','https://example.org/other.jpg',1414,1465,base),null);
+assert.equal(matchGeometry(sampleIndex,'Q76-2r','https://example.org/matt.jpg',1400,1465,base),null);
+const shortPage=sinaiticus([{page:'Q76-2r',column:4,lines:[1]}],{'Q76-2r':{url:'https://example.org/matt.jpg',width:1414,height:1465,geometry:matched}});
+assert.equal(shortPage[0].regions[0].y,.181);
+assert.ok(Math.abs(shortPage[0].regions[0].h-.013)<1e-9);
+assert.match(shortPage[0].metadata.coordinateMethod,/visually calibrated/);
+console.log('PASS: photo-identity guard, sparse-column geometry, fallback and line labels');

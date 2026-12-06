@@ -215,6 +215,9 @@ jobs:
           node --check sw.js
           for f in manuscript-engine/*.mjs; do node --check "$f"; done
           node manuscript-engine/test.mjs
+          if test -f manuscript-engine/geometry-index.json; then
+            python -c 'import json; d=json.load(open("manuscript-engine/geometry-index.json")); assert d["schema"]==1 and len(d["pages"])==267'
+          fi
           python scripts/build-sinaiticus-index.py --self-test
       - name: Cache pinned manuscript line index
         id: manuscript-cache
