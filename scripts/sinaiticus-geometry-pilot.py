@@ -83,18 +83,57 @@ def regression_sample():
     assert len(combined)==80
     return list(combined.items())
 
-def run(independent=False, compare=False):
+def full_sample():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("nt_index", ROOT/"scripts/build-sinaiticus-index.py")
+    index = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(index)
+    raw = index.get(index.XML_URL,90)
+    actual = hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    if actual != index.BLOB:
+        raise ValueError("Pinned source blob mismatch: "+actual)
+    by_book, physical, hints = index.index_source(raw.decode("utf-8-sig"))
+    nt_pages = {g["page"] for verses in by_book.values() for v in verses.values() for g in v["groups"]}
+    photos = index.inventory(by_book)
+    prior = dict(regression_sample())
+    def order(pid):
+        m = re.fullmatch(r'Q(\d+)-(\d+)([rv])',pid)
+        return int(m[1]),int(m[2]),m[3]
+    selected=[]
+    for pid in sorted(nt_pages,key=order):
+        # Preserve the exact image previously benchmarked when possible.
+        # Published image URLs only; never substitute an unrelated page.
+        urls = [u for u in photos.get(pid,[]) if u.startswith(IMAGE_ROOT)]
+        names = [u[len(IMAGE_ROOT):] for u in urls]
+        if pid in prior and prior[pid] not in names:
+            names.insert(0,prior[pid])
+        name = prior[pid] if pid in prior else names[0] if names else None
+        selected.append({"page":pid,"name":name,"nt_books":sorted({s for s,c in hints[pid]}),
+                         "previously_tested":pid in prior})
+    assert len(selected)==len(nt_pages)==len({x["page"] for x in selected})
+    inventory={"source_blob":actual,"nt_folios":len(nt_pages),
+               "published_or_previously_tested":sum(x["name"] is not None for x in selected),
+               "missing_photograph_links":[x["page"] for x in selected if not x["name"]],
+               "selected":selected}
+    (OUT/"sample.json").write_text(json.dumps(inventory,indent=2))
+    print("FULL NT INVENTORY",json.dumps({k:v for k,v in inventory.items() if k!="selected"}),flush=True)
+    return [(x["page"],x["name"]) for x in selected]
+
+
+def run(independent=False, compare=False, full=False):
     start = time.perf_counter()
     rows = []
-    selection = regression_sample() if compare else independent_sample() if independent else sample()
+    selection = full_sample() if full else regression_sample() if compare else independent_sample() if independent else sample()
     discovery = time.perf_counter() - start
     with tempfile.TemporaryDirectory() as temp:
         pixel_file = Path(temp) / "pixels.rgba"
         for pid, name in selection:
-            url = IMAGE_ROOT + name
+            url = IMAGE_ROOT + name if name else None
             item = {"page": pid, "url": url}
             t = time.perf_counter()
             try:
+                if not url:
+                    raise ValueError("No published photograph link for indexed page")
                 data = fetch(url)
                 item.update(download_s=round(time.perf_counter()-t, 3), bytes=len(data))
                 if len(data)>30_000_000:
@@ -132,7 +171,7 @@ def run(independent=False, compare=False):
             rows.append(item)
             print(json.dumps({k:v for k,v in item.items() if k!="geometry"}),flush=True)
     summary = {
-      "algorithm":"main-ink-block-v3","sample":"paired-nt-regression" if compare else "independent-nt-only" if independent else "regression","requested":80 if compare else 50 if independent else 10,"attempted":len(rows),
+      "algorithm":"main-ink-block-v3","sample":"full-nt" if full else "paired-nt-regression" if compare else "independent-nt-only" if independent else "regression","requested":len(selection) if full else 80 if compare else 50 if independent else 10,"attempted":len(rows),
       "downloaded":sum("image_size" in x for x in rows),
       "column_detection_pass":sum("geometry" in x for x in rows),
       "all_four_row_fits_pass":sum(x.get("full_rows")==4 for x in rows),
@@ -155,12 +194,40 @@ def run(independent=False, compare=False):
         summary.update(baseline_full_fits=len(old_pass),
                        baseline_unflagged=sum(unflagged(x.get("baseline",{})) for x in rows),
                        recovered=sorted(new_pass-old_pass),regressed=sorted(old_pass-new_pass))
+    if full:
+        prior_ids = set(dict(regression_sample()))
+        summary.update(previously_tested=sum(x["page"] in prior_ids for x in rows),
+                       new_pages=sum(x["page"] not in prior_ids for x in rows),
+                       new_full_fits=sum(x["page"] not in prior_ids and x.get("full_rows")==4 for x in rows),
+                       new_unflagged=sum(x["page"] not in prior_ids and not x["review_flags"] for x in rows))
+        inventory=json.loads((OUT/"sample.json").read_text())
+        # Candidate coordinate data only. Preserve flags and exact photo identity.
+        # Do not treat unflagged geometry as manually verified or deploy it.
+        candidates = {}
+        for x in rows:
+            if x.get("full_rows")!=4 or "geometry" not in x:
+                continue
+            g=x["geometry"]
+            assert len(g["columns"])==4
+            for c in g["columns"]:
+                assert 0<=c["x"]<c["x"]+c["width"]<=1000.00001
+                assert len(c["rows"])==49 and all(0<=v<=1000 for v in c["rows"])
+                assert all(a<b for a,b in zip(c["rows"],c["rows"][1:]))
+            candidates[x["page"]]={"url":x["url"],"image_size":x["image_size"],
+                                   "geometry":g,"review_flags":x["review_flags"],
+                                   "visual_verified":False}
+        (OUT/"geometry-candidates.json").write_text(json.dumps({
+            "schema":1,"source_blob":inventory["source_blob"],"algorithm":summary["algorithm"],
+            "status":"experimental-unverified","units":"per-thousand of original photo",
+            "pages":candidates},separators=(",",":")))
+        (OUT/"exceptions.json").write_text(json.dumps([
+            {k:v for k,v in x.items() if k!="geometry"} for x in rows if x["review_flags"]],indent=2))
     (OUT/"report.json").write_text(json.dumps({"summary":summary,"pages":rows},indent=2))
     # Review the actual remote photographs with SVG overlays. No photos
     # are uploaded or redistributed in this artifact.
     parts = ['<!doctype html><meta charset="utf-8"><title>Sinaiticus geometry pilot</title><style>body{font:16px system-ui;background:#eee;color:#222}article{display:inline-block;vertical-align:top;width:min(45vw,650px);margin:1em}.photo{position:relative}.photo img{width:100%;display:block}.photo svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}</style><h1>Sinaiticus geometry pilot</h1><p>Codex Sinaiticus Project / Theosis Library · CC BY-NC-SA 3.0. Remote originals, approximate detected column and line edges. Green = fitted rows; orange = estimated rows.</p><pre>'+html.escape(json.dumps(summary,indent=2))+'</pre>']
     for item in sorted(rows,key=lambda x:(not bool(x["review_flags"]),x["page"])):
-        parts.append('<article><h2>'+html.escape(item["page"])+'</h2><p>'+html.escape(item.get("error",str(item.get("full_rows",0))+" / 4 fitted columns")+" | "+(", ".join(item["review_flags"]) or "no automated review flags"))+'</p><div class="photo"><img src="'+html.escape(item["url"],quote=True)+'"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none">')
+        parts.append('<article><h2>'+html.escape(item["page"])+'</h2><p>'+html.escape(item.get("error",str(item.get("full_rows",0))+" / 4 fitted columns")+" | "+(", ".join(item["review_flags"]) or "no automated review flags"))+'</p><div class="photo"><img loading="lazy" src="'+html.escape(item["url"] or "",quote=True)+'"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none">')
         for c in item.get("geometry",{}).get("columns",[]):
             color = "#13a03b" if c.get("rows") else "#f18d00"
             parts.append(f'<rect x="{c["x"]}" y="{c["top"]}" width="{c["width"]}" height="{c["bottom"]-c["top"]}" fill="none" stroke="{color}" stroke-width="2"/>')
@@ -178,5 +245,6 @@ if __name__ == "__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--independent",action="store_true")
     parser.add_argument("--compare",action="store_true")
+    parser.add_argument("--full",action="store_true")
     args=parser.parse_args()
-    run(args.independent,args.compare)
+    run(args.independent,args.compare,args.full)
