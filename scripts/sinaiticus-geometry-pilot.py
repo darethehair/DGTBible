@@ -67,7 +67,7 @@ def run():
             rows.append(item)
             print(json.dumps({k:v for k,v in item.items() if k!="geometry"}),flush=True)
     summary = {
-      "algorithm":"joint-gutters-v1","requested":10,"attempted":len(rows),
+      "algorithm":"joint-gutters-adaptive-v2","requested":10,"attempted":len(rows),
       "downloaded":sum("image_size" in x for x in rows),
       "column_detection_pass":sum("geometry" in x for x in rows),
       "all_four_row_fits_pass":sum(x.get("full_rows")==4 for x in rows),
