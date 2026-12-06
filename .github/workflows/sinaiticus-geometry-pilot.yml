@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/sinaiticus-geometry-pilot.*'
       - 'scripts/sinaiticus-geometry-joint.mjs'
+      - 'scripts/sinaiticus-geometry-joint-v3.mjs'
       - '.github/workflows/sinaiticus-geometry-pilot.yml'
 permissions:
   contents: read
@@ -22,9 +23,9 @@ jobs:
         with:
           node-version: '22'
       - run: pip install Pillow
-      - run: python scripts/sinaiticus-geometry-pilot.py --independent
+      - run: python scripts/sinaiticus-geometry-pilot.py --compare
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sinaiticus-geometry-independent-50
+          name: sinaiticus-geometry-paired-80
           path: geometry-pilot/

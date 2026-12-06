@@ -1,7 +1,9 @@
 // Run experimental joint-column detector on Pillow-resized RGBA pixels.
 // The tiny canvas adapter only provides the pixels; no browser or AI.
 import {readFileSync} from 'node:fs';
-import {detectInk} from './sinaiticus-geometry-joint.mjs';
+import {detectInk as baseline} from './sinaiticus-geometry-joint.mjs';
+import {detectInk as revised} from './sinaiticus-geometry-joint-v3.mjs';
+const detectInk=process.argv.includes('--baseline')?baseline:revised;
 const [id,w,h,file]=process.argv.slice(2);
 const pixels=readFileSync(file);
 if(+w!==800||pixels.length!==+w*+h*4)throw Error('Invalid RGBA input');

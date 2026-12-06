@@ -76,10 +76,17 @@ def independent_sample():
     print("INDEPENDENT SAMPLE",json.dumps(inventory),flush=True)
     return [(p,pages[p]) for p in chosen]
 
-def run(independent=False):
+def regression_sample():
+    # Frozen prior NT test photos, including the original ten.
+    previous = [["Q74-3r","matt-6-Q74_3r_B431.jpg"],["Q75-1v","matt-16-Q75_1v_B444.jpg"],["Q75-7v","matt-26-Q75_7v_B456.jpg"],["Q76-7r","mark-8-Q76_7r_B471.jpg"],["Q77-6v","luke-2-Q77_6v_B486.jpg"],["Q78-4v","luke-9-Q78_4v_B498.jpg"],["Q79-3r","luke-19-Q79_3r_B511.jpg"],["Q80-4v","john-6-Q80_4v_B528.jpg"],["Q81-2v","john-15-Q81_2v_B540.jpg"],["Q82-6v","romans-15-Q82_6v_B560.jpg"],["Q83-5r","1cor-15-Q83_5r_B573.jpg"],["Q84-3r","gal-3-Q84_3r_B585.jpg"],["Q85-1v","col-3-Q85_1v_B598.jpg"],["Q85-8r","hebrews-11-Q85_8r_B611.jpg"],["Q86-6r","philemon-1-Q86_6r_B623.jpg"],["Q87-5r","acts-10-Q87_5r_B637.jpg"],["Q88-3v","acts-20-Q88_3v_B650.jpg"],["Q89-1v","james-1-Q89_1v_B662.jpg"],["Q89-8r","1john-5-Q89_8r_B675.jpg"],["Q90-7v","rev-18-Q90_7v_B690.jpg"],["Q74-4r","matt-7-Q74_4r_B433.jpg"],["Q74-6r","matt-11-Q74_6r_B437.jpg"],["Q74-8r","matt-13-Q74_8r_B441.jpg"],["Q75-3r","matt-19-Q75_3r_B447.jpg"],["Q75-5r","matt-22-Q75_5r_B451.jpg"],["Q75-8v","matt-26-Q75_8v_B458.jpg"],["Q76-3v","mark-3-Q76_3v_B464.jpg"],["Q76-5v","mark-6-Q76_5v_B468.jpg"],["Q76-8v","mark-10-Q76_8v_B474.jpg"],["Q77-2v","mark-13-Q77_2v_B478.jpg"],["Q77-7r","luke-3-Q77_7r_B487.jpg"],["Q78-1r","luke-6-Q78_1r_B491.jpg"],["Q78-3r","luke-8-Q78_3r_B495.jpg"],["Q78-6r","luke-11-Q78_6r_B501.jpg"],["Q78-8r","luke-14-Q78_8r_B505.jpg"],["Q79-2v","luke-18-Q79_2v_B510.jpg"],["Q79-5v","luke-22-Q79_5v_B516.jpg"],["Q79-7v","luke-24-Q79_7v_B520.jpg"],["Q80-5v","john-7-Q80_5v_B530.jpg"],["Q80-7v","john-10-Q80_7v_B534.jpg"],["Q81-5r","john-20-Q81_5r_B545.jpg"],["Q82-2v","romans-5-Q82_2v_B552.jpg"],["Q82-4v","romans-10-Q82_4v_B556.jpg"],["Q82-7v","1cor-1-Q82_7v_B562.jpg"],["Q83-1v","1cor-7-Q83_1v_B566.jpg"],["Q83-4r","1cor-13-Q83_4r_B571.jpg"],["Q83-7r","2cor-4-Q83_7r_B577.jpg"],["Q84-1r","2cor-10-Q84_1r_B581.jpg"],["Q84-4r","gal-5-Q84_4r_B587.jpg"],["Q84-6r","eph-5-Q84_6r_B591.jpg"],["Q84-8v","col-1-Q84_8v_B596.jpg"],["Q85-3v","1thess-5-Q85_3v_B602.jpg"],["Q85-5v","hebrews-4-Q85_5v_B606.jpg"],["Q85-7v","hebrews-10-Q85_7v_B610.jpg"],["Q86-2v","1tim-4-Q86_2v_B616.jpg"],["Q86-5r","titus-1-Q86_5r_B621.jpg"],["Q86-8r","acts-3-Q86_8r_B627.jpg"],["Q87-2r","acts-6-Q87_2r_B631.jpg"],["Q87-4r","acts-9-Q87_4r_B635.jpg"],["Q87-7r","acts-13-Q87_7r_B641.jpg"],["Q88-1v","acts-17-Q88_1v_B646.jpg"],["Q88-4v","acts-21-Q88_4v_B652.jpg"],["Q88-6v","acts-25-Q88_6v_B656.jpg"],["Q88-8v","acts-28-Q88_8v_B660.jpg"],["Q89-3v","1peter-2-Q89_3v_B666.jpg"],["Q89-6r","1john-1-Q89_6r_B671.jpg"],["Q90-2r","rev-3-Q90_2r_B679.jpg"],["Q90-4r","rev-8-Q90_4r_B683.jpg"],["Q90-6r","rev-14-Q90_6r_B687.jpg"],["Q91-1r","rev-21-Q91_1r_B693.jpg"]]
+    combined = dict(sample()+[tuple(x) for x in previous])
+    assert len(combined)==80
+    return list(combined.items())
+
+def run(independent=False, compare=False):
     start = time.perf_counter()
     rows = []
-    selection = independent_sample() if independent else sample()
+    selection = regression_sample() if compare else independent_sample() if independent else sample()
     discovery = time.perf_counter() - start
     with tempfile.TemporaryDirectory() as temp:
         pixel_file = Path(temp) / "pixels.rgba"
@@ -99,6 +106,12 @@ def run(independent=False):
                     pixel_file.write_bytes(im.convert("RGBA").resize((800,h), Image.Resampling.BILINEAR).tobytes())
                 p = subprocess.run(["node", str(ROOT/"scripts/sinaiticus-geometry-pilot.mjs"), pid, "800", str(h), str(pixel_file)], capture_output=True, text=True, check=True, timeout=30)
                 item.update(json.loads(p.stdout))
+                if compare:
+                    baseline = subprocess.run(["node", str(ROOT/"scripts/sinaiticus-geometry-pilot.mjs"), pid, "800", str(h), str(pixel_file), "--baseline"], capture_output=True,text=True,check=True,timeout=30)
+                    old = json.loads(baseline.stdout)
+                    item["baseline"] = {k:v for k,v in old.items() if k!="geometry"}
+                    item["baseline"]["profile"] = old.get("geometry",{}).get("profile")
+                    item["baseline"]["geometry_present"] = "geometry" in old
                 item["processing_s"] = round(time.perf_counter()-t,3)
             except Exception as exc:
                 item["error"] = str(exc)
@@ -119,7 +132,7 @@ def run(independent=False):
             rows.append(item)
             print(json.dumps({k:v for k,v in item.items() if k!="geometry"}),flush=True)
     summary = {
-      "algorithm":"joint-gutters-adaptive-v2","sample":"independent-nt-only" if independent else "regression","requested":50 if independent else 10,"attempted":len(rows),
+      "algorithm":"main-ink-block-v3","sample":"paired-nt-regression" if compare else "independent-nt-only" if independent else "regression","requested":80 if compare else 50 if independent else 10,"attempted":len(rows),
       "downloaded":sum("image_size" in x for x in rows),
       "column_detection_pass":sum("geometry" in x for x in rows),
       "all_four_row_fits_pass":sum(x.get("full_rows")==4 for x in rows),
@@ -131,6 +144,17 @@ def run(independent=False):
       "elapsed_s":round(time.perf_counter()-start,3),
       "warning":"Algorithm confidence is not independent visual verification."
     }
+    if compare:
+        def unflagged(x):
+            return (x.get("full_rows")==4 and len(x.get("row_support",[]))==4
+                    and min(x["row_support"])>=42 and max(x.get("gutter_ratios",[1]))<=.2
+                    and all(b-a<=180 for a,b in x.get("column_bounds",[]))
+                    and x.get("profile")=="standard")
+        old_pass = {x["page"] for x in rows if x.get("baseline",{}).get("full_rows")==4}
+        new_pass = {x["page"] for x in rows if x.get("full_rows")==4}
+        summary.update(baseline_full_fits=len(old_pass),
+                       baseline_unflagged=sum(unflagged(x.get("baseline",{})) for x in rows),
+                       recovered=sorted(new_pass-old_pass),regressed=sorted(old_pass-new_pass))
     (OUT/"report.json").write_text(json.dumps({"summary":summary,"pages":rows},indent=2))
     # Review the actual remote photographs with SVG overlays. No photos
     # are uploaded or redistributed in this artifact.
@@ -153,4 +177,6 @@ def run(independent=False):
 if __name__ == "__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--independent",action="store_true")
-    run(parser.parse_args().independent)
+    parser.add_argument("--compare",action="store_true")
+    args=parser.parse_args()
+    run(args.independent,args.compare)
