@@ -23,9 +23,8 @@ def fetch(url):
         return response.read(30_000_001)
 
 def sample():
-    # Six published regression folios from the existing index builder, and
-    # the reported John 4 page. Discover other pages from published links.
-    chosen = {
+    # Fixed original ten photographs, preserving the baseline exactly.
+    return list({
       "Q74-1r": "matt-2-Q74_1r_B427.jpg",
       "Q80-1r": "john-1-Q80_1r_B521.jpg",
       "Q80-1v": "john-2-Q80_1v_B522.jpg",
@@ -33,31 +32,10 @@ def sample():
       "Q81-3v": "john-17-Q81_3v_B542.jpg",
       "Q81-4r": "john-18-Q81_4r_B543.jpg",
       "Q90-1v": "rev-2-Q90_1v_B678.jpg",
-    }
-    try:
-        catalog = fetch(BASE + "/collections/sinaiticus").decode("utf-8", "replace")
-        links = re.findall(r'href=["\x27]([^"\x27]*?/library/verified-sinaiticus-[^"\x27]+)["\x27]', catalog, re.I)
-        for book in ("mark", "luke", "romans", "acts", "hebrews", "matthew"):
-            match = next((x for x in links if re.search(r"verified-sinaiticus-"+book+r"-\d+", x)), None)
-            if not match:
-                continue
-            url = urljoin(BASE, match)
-            if not url.startswith(BASE + "/library/"):
-                continue
-            try:
-                doc = fetch(url).decode("utf-8", "replace")
-                for name, quire, folio in PATTERN.findall(doc):
-                    pid = f"Q{quire}-{folio}"
-                    if pid not in chosen:
-                        chosen[pid] = name
-                        break
-            except Exception as exc:
-                print("Discovery skipped", book, str(exc), flush=True)
-            if len(chosen) >= 10:
-                break
-    except Exception as exc:
-        print("Discovery unavailable:", str(exc), flush=True)
-    return list(chosen.items())[:10]
+      "Q76-2v": "mark-1-Q76_2v_B462.jpg",
+      "Q77-5r": "luke-1-Q77_5r_B483.jpg",
+      "Q82-1r": "romans-1-Q82_1r_B549.jpg",
+    }.items())
 
 def run():
     start = time.perf_counter()
@@ -89,7 +67,7 @@ def run():
             rows.append(item)
             print(json.dumps({k:v for k,v in item.items() if k!="geometry"}),flush=True)
     summary = {
-      "requested":10,"attempted":len(rows),
+      "algorithm":"joint-gutters-v1","requested":10,"attempted":len(rows),
       "downloaded":sum("image_size" in x for x in rows),
       "column_detection_pass":sum("geometry" in x for x in rows),
       "all_four_row_fits_pass":sum(x.get("full_rows")==4 for x in rows),

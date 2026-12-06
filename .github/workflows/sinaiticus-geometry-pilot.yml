@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/sinaiticus-geometry-pilot.*'
+      - 'scripts/sinaiticus-geometry-joint.mjs'
       - '.github/workflows/sinaiticus-geometry-pilot.yml'
 permissions:
   contents: read
