@@ -1,8 +1,9 @@
 import {createEngine,result} from './engine.mjs';
 import {sinaiticus} from './providers.mjs';
-import {detectInk,estimate} from './ink.mjs';
+import {detectInk,fallbackGeometry,calibratedQ802v} from './ink.mjs';
 import {ntBookIds} from './sinaiticus-lines.mjs';
 const known={
+ 'Q80-2v':calibratedQ802v,
  'Q80-1r':{xs:[75,252,417,586],width:143,top:198,bottom:774},
  'Q80-1v':{xs:[279,453,624,789],width:147,top:190,bottom:784},
  'Q81-3v':{xs:[251,423,597,766],width:143,top:193,bottom:790},
@@ -27,7 +28,7 @@ async function photograph(pid,info){
    let im=await probe(url,true),canvasReadable=!!im;
    if(!im)im=await probe(url,false);
    if(!im)continue;
-   let geometry=known[pid]||estimate(pid),method=known[pid]?'v9 sample calibration (approximate)':'estimated layout (approximate)';
+   let geometry=known[pid]||fallbackGeometry(pid),method=known[pid]?'folio calibration (approximate)':'conservative estimated layout (approximate)';
    if(canvasReadable)try{const detected=detectInk(im,pid);geometry=detected;method=detected.columns.every(c=>c.rows?.length===49)?'automatic ink rows (approximate)':'automatic ink columns / estimated rows'}catch{}
    return {url,width:im.naturalWidth,height:im.naturalHeight,geometry,method,verified:info.urls?.includes(url)??false}
   }

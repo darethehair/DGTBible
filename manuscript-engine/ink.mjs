@@ -1,4 +1,21 @@
+// Detection seeds remain narrow. For inaccessible images use a conservative
+// envelope across the calibrated recto/verso layouts, rather than pretending
+// that a fixed narrow column is an accurate boundary.
 export function estimate(page){return page.endsWith('r')?{xs:[90,265,440,610],width:140,top:200,bottom:775}:{xs:[250,423,597,766],width:143,top:193,bottom:790}}
+export function fallbackGeometry(page){
+ const seed=estimate(page),recto=page.endsWith('r');
+ const left=recto?[69,244,410,580]:[244,416,590,760];
+ const right=recto?[239,414,594,759]:[437,610,781,961];
+ return {...seed,columns:left.map((x,i)=>({x,width:right[i]-x,top:seed.top,bottom:seed.bottom}))};
+}
+// Measured from the published fol. 248v photograph (Q80-2v), not from
+// a verse-specific offset. All four columns share this folio calibration.
+export const calibratedQ802v={xs:[272,442,612,783],width:151,top:194,bottom:788,columns:[
+ {x:272,width:152,top:194,bottom:788},
+ {x:442,width:151,top:194,bottom:788},
+ {x:612,width:153,top:194,bottom:788},
+ {x:783,width:150,top:194,bottom:788}
+]};
 function columnGeo(g,j){return g.columns?.[j]||{x:g.xs[j],width:g.width,top:g.top,bottom:g.bottom}}
 function lineBand(c,l){const b=c.rows;if(Array.isArray(b)&&b.length===49&&b.every((v,i)=>Number.isFinite(v)&&(!i||v>b[i-1]))){return [b[l-1],b[l]-b[l-1]]}const h=(c.bottom-c.top)/48;return [c.top+(l-1)*h,h]}
 export function fitRows(signal,top,bottom,h){const nominal=(bottom-top)/47;let best=null;for(let f=.90;f<=1.101;f+=.0025){const step=nominal*f;for(let offset=-1.5;offset<=1.501;offset+=.10){const start=top+offset*nominal,end=start+47*step;if(start<2||end>h-3||Math.abs(end-bottom)>2.5*nominal)continue;let score=0,ink=0;for(let i=0;i<48;i++){const y=start+i*step;const center=(signal(y-step*.12)+2*signal(y)+signal(y+step*.12))/4;const gap=(signal(y-step*.48)+signal(y+step*.48))/2;score+=center-gap;ink+=center}score/=48; if(!best||score>best.score)best={start,step,score,ink:ink/48}}}if(!best||best.score<Math.max(.5,best.ink*.12))return {step:nominal,centers:Array.from({length:48},(_,i)=>top+i*nominal),confident:false};const {start,step}=best;const centers=Array.from({length:48},(_,i)=>{const y=start+i*step;let sum=0,weight=0;for(let d=-.24;d<=.241;d+=.06){const v=Math.max(0,signal(y+d*step));sum+=v*d*step;weight+=v}return y+(weight?sum/weight:0)});return {step,centers,confident:true}}
