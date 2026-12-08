@@ -27,6 +27,12 @@ jobs:
           python3 scripts/build-nt-atlas-context.py
           node --check geography/atlas.mjs
           node geography/test-nt-atlas.mjs
+      - name: Test actual reader and atlas in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dgt-browser" playwright@1.57.0
+          "$RUNNER_TEMP/dgt-browser/node_modules/.bin/playwright" install --with-deps chromium
+          python3 -m http.server 8765 > "$RUNNER_TEMP/dgt-server.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node geography/browser-test.cjs
       - run: |
           echo '### Source-derived NT geography coverage' >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"

@@ -26,3 +26,7 @@ Next: confirm CI and deployed assets, inspect representative maps (Rome,
 Athens, Jerusalem, Capernaum, multiple locations), then review ambiguous
 associations and exact Greek occurrence links in targeted batches.
 Do not repeat completed translation reviews or import work.
+
+## v0.131 Rome regression
+
+User reported that Acts 28:16 opened a map of Bethsaida. The atlas previously silently substituted a default Galilee marker when a requested place was missing. The reader now uses a distinct versioned atlas entry point, the atlas rejects mismatched or missing requested IDs instead of substituting a place, and the geography verification workflow tests the actual reader dialog with Chromium (Rome and missing-data scenarios). The exact cause of the user's browser's stale/missing data was not reproduced locally. Verify browser CI and Pages deployment before claiming the issue resolved.

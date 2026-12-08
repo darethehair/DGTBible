@@ -16,3 +16,18 @@ export function adaptIndex(index,pilot,ref){
  return {places,focus,full:true};
 }
 export function within(point,box){return point[0]>=box.x&&point[0]<=box.x+box.w&&point[1]>=box.y&&point[1]<=box.y+box.h}
+
+/* A requested place must never resolve to an unrelated default place. */
+export function initialPlace(places,focus,requestedId,requestedRef){
+ if(requestedId){
+  const i=places.findIndex(p=>p.id===requestedId);
+  if(i<0||focus&&!focus.has(requestedId))return -1;
+  return i;
+ }
+ if(requestedRef&&focus){
+  return places.findIndex(p=>focus.has(p.id));
+ }
+ if(requestedRef)return -1;
+ const i=places.findIndex(p=>p.id==='af2161c');
+ return i>=0?i:places.length?0:-1;
+}

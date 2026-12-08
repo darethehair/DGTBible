@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {adaptIndex,validRef,within} from './nt-atlas-data.mjs';
+import {adaptIndex,validRef,within,initialPlace} from './nt-atlas-data.mjs';
 import {extent,local,contextExtent} from './geometry.mjs';
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url)));
 const pilot=read('./galilee.json'),index=read('./generated/nt-index.json'),context=read('./generated/context.json');
@@ -17,3 +17,11 @@ assert.equal(adaptIndex(null,pilot,'john.1.44').places.length,4);
 assert(adaptIndex(index,pilot,'john.1.44').focus.has('a91b732'));
 assert(adaptIndex(index,pilot,'john.3.16').focus.size===0);
 console.log('Full NT geography integration fixtures passed:',index.stats);
+
+const rome=atlas.places.find(p=>/^Rome$/.test(p.name));
+assert(rome&&atlas.focus.has(rome.id));
+assert.equal(atlas.places[initialPlace(atlas.places,atlas.focus,rome.id,'acts.28.16')].name,'Rome');
+assert.equal(initialPlace(pilot.places,null,rome.id,'acts.28.16'),-1);
+assert.equal(initialPlace(atlas.places,atlas.focus,'a91b732','acts.28.16'),-1);
+const rc=rome.candidates[0].coordinates;
+assert(Math.abs(rc[0]-12.5)<1&&Math.abs(rc[1]-41.9)<1,'Rome candidate should be in Rome');

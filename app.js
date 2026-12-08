@@ -1,4 +1,4 @@
-const APP_VERSION='v0.130';
+const APP_VERSION='v0.131';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -42,7 +42,7 @@ function refreshGeography(close=true){
  geoLinks.hidden=!places.length;
  for(const p of places){
   const a=document.createElement('a');a.textContent='Map: '+p.name;a.className='geography-link';a.title='Source-derived geographical association; identification may be uncertain';
-  const url='geography/?'+new URLSearchParams({place:p.id,ref});
+  const url='geography/nt.html?'+new URLSearchParams({place:p.id,ref,name:p.name,v:APP_VERSION});
   a.href=url;
   a.addEventListener('click',e=>{
    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||typeof geoDialog.showModal!=='function')return;

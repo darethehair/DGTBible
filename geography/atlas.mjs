@@ -1,5 +1,5 @@
 import {Z,extent,local,contextExtent,clampAtlas,centeredAtlas,scaleBarKm,latitudeAt,tileRange,elevation,kmPerPixel} from './geometry.mjs';
-import {adaptIndex,validRef as isValidRef,refLabel,within} from './nt-atlas-data.mjs';
+import {adaptIndex,validRef as isValidRef,refLabel,within,initialPlace} from './nt-atlas-data.mjs?v=131';
 const pilot=await fetch('./galilee.json').then(r=>{if(!r.ok)throw Error('Map data unavailable');return r.json()});
 const $=id=>document.getElementById(id),svg=$('map'),NS='http://www.w3.org/2000/svg',b=extent(pilot.bounds);
 const getJson=url=>fetch(url).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json()}).catch(()=>null);
@@ -7,6 +7,17 @@ const params=new URLSearchParams(location.search),embedded=params.get('embed')==
 const requestedRef=params.get('ref')||'',validRef=isValidRef(requestedRef);
 const [index,wideContext,pilotContext]=await Promise.all([getJson('./generated/nt-index.json'),getJson('./generated/context.json'),getJson('./context.json')]);
 const adapted=adaptIndex(wideContext?index:null,pilot,requestedRef),data={...pilot,places:adapted.places};
+const requestedId=params.get('place')||'';
+const first=initialPlace(data.places,adapted.focus,requestedId,requestedRef);
+if(first<0||requestedRef&&!validRef||requestedRef&&!adapted.full&&!data.places[first]?.refs.some(r=>{const m=/^(\w+) (\d+):(\d+)$/.exec(r);return m&&m[1].toLowerCase()+'.'+m[2]+'.'+m[3]===requestedRef})){
+ const name=params.get('name')||'Requested location';
+ $('atlasTitle').textContent=name+' — map unavailable';
+ $('atlasIntro').textContent='The requested geographical record could not be loaded. No substitute location is being shown. Refresh the Bible reader and try again.';
+ $('panel').hidden=true;
+ $('places').closest('aside').hidden=true;
+ $('atlasFoot').textContent='The full geography data may be unavailable or cached assets may be out of date.';
+ throw Error('Requested geographical record unavailable: '+requestedId+' '+requestedRef);
+}
 const context=wideContext||pilotContext;
 const outer=context?contextExtent(wideContext?.bounds||[8,22,52,48],b):{x:0,y:0,w:b.w,h:b.h};
 const isGalilee=p=>p&&p[0]>=pilot.bounds[0]&&p[0]<=pilot.bounds[2]&&p[1]>=pilot.bounds[1]&&p[1]<=pilot.bounds[3];
@@ -74,7 +85,7 @@ txt(ornaments,nx,ny,'N',{'font-size':12*s,'text-anchor':'middle',fill:'#324b43'}
 el('path',{d:'M '+nx+' '+(ny+5*s)+' l '+(-5*s)+' '+(16*s)+' '+(5*s)+' '+(-4*s)+' '+(5*s)+' '+(4*s)+' Z',fill:'#324b43'},ornaments);
 }
 function focusPlace(width){const p=selectedPoint();if(p)view=centeredAtlas(local(p,b),width,b,outer)}
-function select(i,j=0,focus=false){selected=i;active=j;if(focus)focusPlace(isGalilee(selectedPoint())?Math.min(view.w,b.w):Math.max(b.w*5,Math.min(view.w,b.w*12)));renderDetails();apply()}
+function select(i,j=0,focus=false){selected=i;active=j;svg.dataset.placeId=data.places[i].id;svg.dataset.placeName=data.places[i].name;if(focus)focusPlace(isGalilee(selectedPoint())?Math.min(view.w,b.w):Math.max(b.w*5,Math.min(view.w,b.w*12)));renderDetails();apply()}
 function dom(tag,text,parent,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
 function renderList(){
  const list=$('places');list.replaceChildren();
@@ -100,7 +111,7 @@ svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClien
 svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;moved=false;drag={x:e.clientX,y:e.clientY,v:{...view},id:e.pointerId};if(!e.target.closest('.place'))svg.setPointerCapture(e.pointerId)});
 svg.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;svg.classList.add('drag');const r=svg.getBoundingClientRect();view=clampAtlas({x:drag.v.x-dx/r.width*drag.v.w,y:drag.v.y-dy/r.height*drag.v.h,w:drag.v.w},b,outer);apply()});
 for(const event of ['pointerup','pointercancel','pointerleave'])svg.addEventListener(event,()=>{drag=null;svg.classList.remove('drag');if(event!=='pointerup')moved=false});
-const requested=data.places.findIndex(p=>p.id===params.get('place'));const first=requested>=0?requested:adapted.focus&&focusIndices().length?focusIndices()[0]:Math.max(0,data.places.findIndex(p=>p.id==='af2161c'));select(first,0,adapted.full);
+select(first,0,adapted.full);
 async function terrain(){
  const t=tileRange(b),w=(t.x1-t.x0+1)*256,h=(t.y1-t.y0+1)*256,c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true}),jobs=[];
  for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)jobs.push(new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{ctx.drawImage(img,(x-t.x0)*256,(y-t.y0)*256);resolve()};img.onerror=()=>reject(Error('Terrain tile unavailable'));img.src='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+Z+'/'+x+'/'+y+'.png'}));
