@@ -45,7 +45,7 @@ def candidates(record):
 def verse_inventory():
     valid = set()
     for book in BOOKS:
-        for path in sorted((ROOT / "data" / book).glob("*.json")):
+        for path in sorted((ROOT / "data" / book).glob("[0-9][0-9].json")):
             chapter = json.loads(path.read_text(encoding="utf-8"))
             for verse in chapter["verses"]:
                 valid.add(f"{book}.{chapter['chapter']}.{verse['v']}")
