@@ -57,6 +57,18 @@ def review(index,records):
             row["status"]="greek-reviewed"
             row["reviewedGreekTokenIndices"]=positions
         else:raise ValueError(d)
+    # Consolidate the evidence for the unresolved review queue.
+    # Keep automatic evidence distinct from explicit linguistic decisions.
+    by_ref=defaultdict(list)
+    for row in rows.values():
+        by_ref[row["ref"]].append(row)
+        if row["status"] in ("review-required","name-match-candidate"):
+            verse,tags=all_verses[row["ref"]]
+            greek=verse.get("alignment",{}).get("greek",[])
+            aligned=bool(tags) and len(tags)==len(greek) and all(norm(a["original"]) and norm(a["original"])==norm(b["text"]) for a,b in zip(tags,greek))
+            indices=sorted({i for h in row["matches"] for i in h["greekTokenIndices"]})
+            row["evidence"]={"greek":verse["greek"],"dgt":verse["dgt"],"sourceAligned":aligned,
+                "tokens":[{"index":i,"greek":greek[i]["text"],"strong":tags[i].get("strongs"),"morph":tags[i].get("morph"),"gloss":tags[i].get("gloss")} for i in indices if aligned and i<len(tags)]}
     # Use TAGNT's explicit location morphology independently of English names.
     # Only positional matches against the SBLGNT alignment qualify.
     forward=defaultdict(set)
@@ -80,8 +92,8 @@ def review(index,records):
             tags_count[code]+=1
             if i in forward[ref]:
                 coverage["coveredLocationTokens"]+=1
-                for row in report["associations"]:
-                    if row["ref"]==ref and row["status"]!="reviewed-excluded" and (i in row.get("reviewedGreekTokenIndices",[]) or any(i in h["greekTokenIndices"] for h in row["matches"])):
+                for row in by_ref[ref]:
+                    if row["status"]!="reviewed-excluded" and (i in row.get("reviewedGreekTokenIndices",[]) or any(i in h["greekTokenIndices"] for h in row["matches"])):
                         codes[code][row["placeId"]]+=1
                 continue
             reverse.append({"ref":ref,"greekTokenIndex":i,"strong":code,"greek":t["original"],"gloss":t.get("gloss"),"status":"unmatched-location-token"})
@@ -124,9 +136,13 @@ def main():
     print("GEOGRAPHY REVIEW:",json.dumps(report["stats"],sort_keys=True))
     print("REVERSE LOCATION CHECK:",json.dumps(report["reverseStats"],sort_keys=True))
     if args.print_queue:
+        pending=defaultdict(list)
         for row in report["associations"]:
             if row["status"]=="review-required":
-                print("FWD",row["ref"],row["placeName"],",".join(row["flags"]),sep="|")
+                pending[row["ref"]].append(row)
+        for ref,group in sorted(pending.items()):
+            ev=group[0]["evidence"]
+            print("FWD",ref,"; ".join(r["placeName"] for r in group),ev["greek"],ev["dgt"],sep="|")
         for row in report["reverse"]:
             print("REV",row["ref"],row["strong"],row["greek"],row["gloss"],",".join(p["name"] for p in row["suggestedPlaces"]),row["status"],sep="|")
 if __name__=="__main__":main()
