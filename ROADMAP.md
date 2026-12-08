@@ -20,6 +20,22 @@ The independent NT chronology, fourth reading mode, dynamic daily assignments, l
 
 Future work includes measured listening times where duration metadata is available, optional progress synchronization, and additional chronological corpora as the Old Testament work develops.
 
+## Biblical geography atlas
+
+- One continuous pan/zoom atlas from local sites to the wider biblical world, with source-backed coordinates, alternative identifications, scale-dependent labels, and a Locate control.
+- The Galilee Study-mode pilot and generalized wider Natural Earth context are implemented; expand the pinned place index across all 27 NT books and subsequently the MT and LXX using their native references.
+- Add offline terrain and suitable scale-dependent regional geometry; keep ancient geography distinct from modern reference geography and avoid implying historical borders.
+- Keep atlas datasets independent of the protected translations. See [geography methodology](geography/README.md).
+
+## Historical timeline and verse/chapter dating (parallel project)
+
+- Optional timeline marker or horizontal zoomable graphic in Study and Chapter modes, showing the estimated historical period of the narrated event alongside major biblical and independently dated historical events.
+- Distinguish the time an event occurs, the time a speech or prophecy refers to, and the estimated composition date of the text. A passage may have multiple intervals, no recoverable date, or nonhistorical/literary framing; do not force a single year.
+- Store best-estimate ranges, alternative chronologies where materially different, confidence/precision, rationale, citations and source revisions in a separate corpus-specific annotation dataset. Display approximate dates and ranges explicitly; distinguish strong synchronisms from traditional or disputed chronology.
+- Start with a small NT pilot using existing chronological reading-plan metadata for ordering where appropriate, not as proof of exact dates. Do not modify the reading-plan order or reviewed translation data to fit a proposed date.
+- Extend to OT MT/LXX with independent native versification and shared event IDs where warranted. Use a consistent BCE/CE axis without a displayed year zero, and support a chapter range when several events occur.
+- Long-term: connect timeline events to the atlas, allowing a reader to see where and approximately when the passage takes place; preserve uncertainty in both views.
+
 ## Greek word / lemma explorer
 - Keep hover as the lightweight Greek ↔ English alignment interaction.
 - Make a Greek-word click open lexical details: surface form, transliteration, lemma, gloss, morphology, and the aligned DGT rendering.
