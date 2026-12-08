@@ -26,3 +26,7 @@ The build now generates the independent NT candidate index and a wider Natural E
 ## Regional shaded relief (v0.132)
 
 `python scripts/build-nt-atlas-relief.py` uses Mapzen Terrarium z6 elevation (existing attribution above; USGS/SRTM/GMTED and NOAA/ETOPO1), assembles and shades a modern elevation mosaic in Web Mercator, and packages a PNG for offline use across the full NT atlas. Install Pillow and NumPy to run the build locally. The browser clips the image to Natural Earth land polygons and restores the water overlay; the detailed Galilee relief is retained when available. The map is modern, generalized elevation, not ancient shoreline reconstruction. The regional raster is derived from the public terrain tiles at build time, not dynamically fetched while zooming.
+
+## Greek reference verification (v0.133)
+
+`review-decisions.json` records explicit Greek reference reviews and excludes demonstrably wrong associations. `scripts/review-nt-geography.py` builds the forward and reverse review queue from independent TAGNT location morphology and the existing protected alignment, then optionally publishes only documented corrections and per-link review status. Automated match candidates are provisional. Multiple-place verses now support a single fitted map of all associated places. Source scores and coordinates remain independent of Greek reference verification.

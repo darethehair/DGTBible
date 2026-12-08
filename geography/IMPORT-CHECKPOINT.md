@@ -34,3 +34,7 @@ User reported that Acts 28:16 opened a map of Bethsaida. The atlas previously si
 ## v0.132 regional terrain
 
 User requested elevation on zoom-out. Added bundled Mapzen z6 regional hypsometric relief with hillshade, land clipping and offline caching. Changed the Chromium test runner to Ubuntu 24.04 because the v0.131 browser test could not install on Ubuntu 26.04. The Pages workflow now runs the actual browser regression before deployment as well as the geography workflow. Both build and real browser results remain to be verified.
+
+## v0.133 Greek review and grouped maps
+
+Integrated the previously verified association audit. Added explicit SBLGNT evidence and exclusion/acceptance decisions for Rome (Acts 19:40 excluded; 19:21 and 28:16 retained) and all seven cities in Revelation 1:11 and their individual church addresses. The independent TAGNT `-L` location morphology reverse scan produces a review report for source-aligned Greek tokens not accounted for by forward candidates, with tentative same-Strong's suggestions. Automated matches do not certify Greek occurrences. Reader/atlas now have an all-places-in-verse view and provisional/Greek-reviewed annotations; browser tests cover Rome exclusion and all seven cities simultaneously. Review queues, source coverage and browser verification remain to be evaluated; next inspect the report and resolve actual forward/reverse discrepancies in batches. No translation or alignment files changed.

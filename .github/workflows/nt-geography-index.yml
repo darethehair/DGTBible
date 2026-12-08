@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/build-nt-geography.py'
+      - 'scripts/audit-nt-geography-associations.py'
+      - 'scripts/review-nt-geography.py'
       - 'scripts/build-nt-atlas-context.py'
       - 'scripts/build-nt-atlas-relief.py'
       - 'geography/**'
@@ -26,6 +28,7 @@ jobs:
           python3 scripts/build-nt-geography.py | tee geography-stats.txt
           test -s geography/generated/nt-index.json
           test -s geography-stats.txt
+          python3 scripts/review-nt-geography.py --publish --print-queue
           python3 scripts/build-nt-atlas-context.py
           python3 scripts/build-nt-atlas-relief.py
           node --check geography/atlas.mjs
@@ -46,6 +49,7 @@ jobs:
           name: nt-geography-candidates
           path: |
             geography/generated/nt-index.json
+            geography/generated/association-review.json
             geography/generated/context.json
             geography/generated/relief.png
             geography-stats.txt

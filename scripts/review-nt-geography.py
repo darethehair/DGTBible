@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Apply documented Greek reviews and reverse-check TAGNT location tokens."""
+import argparse
+from collections import Counter, defaultdict
+import importlib.util
+import json
+from pathlib import Path
+import re
+
+ROOT=Path(__file__).resolve().parents[1]
+def module(name,path):
+    spec=importlib.util.spec_from_file_location(name,ROOT/path)
+    m=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+audit=module("geography_audit","scripts/audit-nt-geography-associations.py")
+source=audit.source
+
+def read(p):return json.loads(p.read_text(encoding="utf-8"))
+def norm(s):return "".join(audit.words(s))
+
+def corpus():
+    for book in source.BOOKS:
+        for path in sorted((ROOT/"data"/book).glob("[0-9][0-9].json")):
+            chapter=read(path)
+            ch=int(chapter["chapter"])
+            tags={}
+            for p in sorted((ROOT/"data/sources").glob(f"step-{book}-{ch:02d}*.json")):
+                for v in read(p)["verses"]:
+                    vn=int(v["verse"])
+                    if vn in tags:raise ValueError(f"Duplicate TAGNT source {book}.{ch}.{vn}")
+                    tags[vn]=v["words"]
+            for v in chapter["verses"]:
+                yield f"{book}.{ch}.{v['v']}",v,tags.get(v["v"],[])
+
+def review(index,records):
+    report=audit.build(index,records)
+    rows={(r["ref"],r["placeId"]):r for r in report["associations"]}
+    all_verses={ref:(v,tags) for ref,v,tags in corpus()}
+    decisions=read(ROOT/"geography/review-decisions.json")["decisions"]
+    excluded=[]
+    for d in decisions:
+        ref=d["ref"]; place=d["place"]
+        matches=[l for l in index["verseLinks"].get(ref,[]) if re.sub(r"\s+\d+$","",index["places"][l["id"]]["name"]).casefold()==place.casefold()]
+        if len(matches)!=1:raise ValueError(f"Review decision cannot resolve {ref}: {place} ({len(matches)})")
+        link=matches[0]; row=rows[(ref,link["id"])]
+        row["decision"]=d
+        if d["decision"]=="exclude":
+            row["status"]="reviewed-excluded"
+            excluded.append((ref,link["id"]))
+        elif d["decision"]=="accept":
+            v=all_verses[ref][0]
+            greek=v["alignment"]["greek"]
+            positions=[i for i,t in enumerate(greek) if norm(t["text"])==norm(d["greek"])]
+            if len(positions)!=1 or norm(d["greek"]) not in audit.words(v["greek"]):
+                raise ValueError(f"Greek review evidence mismatch: {ref} {place}")
+            row["status"]="greek-reviewed"
+            row["reviewedGreekTokenIndices"]=positions
+        else:raise ValueError(d)
+    # Use TAGNT's explicit location morphology independently of English names.
+    # Only positional matches against the SBLGNT alignment qualify.
+    forward=defaultdict(set)
+    for row in rows.values():
+        if row["status"]=="reviewed-excluded":continue
+        for h in row["matches"]:forward[row["ref"]].update(h["greekTokenIndices"])
+        forward[row["ref"]].update(row.get("reviewedGreekTokenIndices",[]))
+    reverse=[]; tags_count=Counter(); codes=defaultdict(Counter); coverage=Counter()
+    for ref,(verse,tags) in all_verses.items():
+        greek=verse.get("alignment",{}).get("greek",[])
+        locations=[(i,t) for i,t in enumerate(tags) if not t.get("synthetic") and str(t.get("morph","")).endswith("-L")]
+        coverage["sourceLocationTokens"]+=len(locations)
+        if not tags or len(tags)!=len(greek) or any(not norm(a["original"]) or norm(a["original"])!=norm(b["text"]) for a,b in zip(tags,greek)):
+            coverage["unmatchedSourceVerses"]+=1
+            for i,t in locations:
+                reverse.append({"ref":ref,"sourceIndex":i,"strong":t.get("strongs"),"greek":t["original"],"gloss":t.get("gloss"),"status":"source-alignment-mismatch"})
+            continue
+        coverage["matchedSourceVerses"]+=1
+        for i,t in locations:
+            code=t.get("strongs","")
+            tags_count[code]+=1
+            if i in forward[ref]:
+                coverage["coveredLocationTokens"]+=1
+                for row in report["associations"]:
+                    if row["ref"]==ref and row["status"]!="reviewed-excluded" and (i in row.get("reviewedGreekTokenIndices",[]) or any(i in h["greekTokenIndices"] for h in row["matches"])):
+                        codes[code][row["placeId"]]+=1
+                continue
+            reverse.append({"ref":ref,"greekTokenIndex":i,"strong":code,"greek":t["original"],"gloss":t.get("gloss"),"status":"unmatched-location-token"})
+    for item in reverse:
+        item["suggestedPlaces"]=[{"id":pid,"name":index["places"][pid]["name"],"alignedExamples":n} for pid,n in codes[item["strong"]].most_common(4)]
+    report["reverse"]=reverse
+    report["reverseStats"]={**coverage,"distinctLocationCodes":len(tags_count),"reverseCandidates":len(reverse)}
+    report["stats"]=dict(Counter(row["status"] for row in rows.values()))
+    index["sourceStats"]=dict(index["stats"])
+    for ref,pid in excluded:
+        index["verseLinks"][ref]=[l for l in index["verseLinks"][ref] if l["id"]!=pid]
+        if not index["verseLinks"][ref]:del index["verseLinks"][ref]
+    for ref,links in index["verseLinks"].items():
+        for link in links:
+            row=rows[(ref,link["id"])]
+            link["reviewStatus"]=row["status"]
+            if row["status"]=="greek-reviewed":
+                link["greekTokenIndices"]=row["reviewedGreekTokenIndices"]
+    index["stats"]["verses"]=len(index["verseLinks"])
+    index["stats"]["associations"]=sum(map(len,index["verseLinks"].values()))
+    index["status"]="Greek-reviewed links distinguished from provisional source candidates; review ongoing"
+    assert not any(index["places"][l["id"]]["name"]=="Rome" for l in index["verseLinks"].get("acts.19.40",[]))
+    return report
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--source",type=Path,default=ROOT/".cache/geography"/source.PIN/"ancient.jsonl")
+    p.add_argument("--index",type=Path,default=ROOT/"geography/generated/nt-index.json")
+    p.add_argument("--output",type=Path,default=ROOT/"geography/generated/association-review.json")
+    p.add_argument("--publish",action="store_true")
+    p.add_argument("--print-queue",action="store_true")
+    args=p.parse_args()
+    audit.self_test()
+    index=read(args.index)
+    report=review(index,list(source.source_records(args.source)))
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(report,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
+    if args.publish:
+        args.index.write_text(json.dumps(index,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n",encoding="utf-8")
+    print("GEOGRAPHY REVIEW:",json.dumps(report["stats"],sort_keys=True))
+    print("REVERSE LOCATION CHECK:",json.dumps(report["reverseStats"],sort_keys=True))
+    if args.print_queue:
+        for row in report["associations"]:
+            if row["status"]=="review-required":
+                print("FWD",row["ref"],row["placeName"],",".join(row["flags"]),sep="|")
+        for row in report["reverse"]:
+            print("REV",row["ref"],row["strong"],row["greek"],row["gloss"],",".join(p["name"] for p in row["suggestedPlaces"]),row["status"],sep="|")
+if __name__=="__main__":main()

@@ -23,6 +23,7 @@ const outer=context?contextExtent(wideContext?.bounds||[8,22,52,48],b):{x:0,y:0,
 const isGalilee=p=>p&&p[0]>=pilot.bounds[0]&&p[0]<=pilot.bounds[2]&&p[1]>=pilot.bounds[1]&&p[1]<=pilot.bounds[3];
 const selectedPoint=()=>data.places[selected]?.candidates[active]?.coordinates;
 const focusIndices=()=>data.places.map((p,i)=>i).filter(i=>!adapted.focus||adapted.focus.has(data.places[i].id));
+const groupView=params.get('all')==='1'&&adapted.full&&adapted.focus?.size>1;
 if(adapted.full){$('atlasTitle').textContent='The world of the New Testament';$('atlasIntro').textContent='Explore source-derived places in the current verse or search the entire atlas.';$('atlasFoot').textContent='Source-derived verse associations, not individually verified against the Greek. Regional markers are representative points, not exact sites; modern coastlines are not ancient borders. Source scores are not probabilities. Regional elevation is generalized modern relief.'}
 let showAll=!adapted.focus, search='';
 const returnLink=document.getElementById('returnReader');
@@ -79,7 +80,7 @@ for(const [i,p] of data.places.entries()){
  candidates.forEach((c,index)=>{
  const j=zoomRatio>2.5&&i===selected?active:index;
  const [x,y]=local(c.coordinates,b),on=i===selected&&j===active,alt=j>0;if(!within([x,y],view))return;
- const g=el('g',{class:'place',role:'button',tabindex:'0','aria-label':p.name+' — '+c.label},markers);
+ const g=el('g',{class:'place','data-place-id':p.id,role:'button',tabindex:'0','aria-label':p.name+' — '+c.label},markers);
  const title=el('title',{},g);title.textContent=p.name+' — '+c.label+' ('+c.confidence+')';
  if(on)el('circle',{cx:x,cy:y,r:11*s,fill:'none',stroke:'#a34d37','stroke-width':1.5*s},g);
  el('circle',{cx:x,cy:y,r:(on?5.6:4.1)*s,fill:alt?'#fffdf4':on?'#a34d37':'#344d45',stroke:alt?'#a34d37':'#f9f5e7','stroke-width':1.7*s},g);
@@ -97,6 +98,8 @@ txt(ornaments,nx,ny,'N',{'font-size':12*s,'text-anchor':'middle',fill:'#324b43'}
 el('path',{d:'M '+nx+' '+(ny+5*s)+' l '+(-5*s)+' '+(16*s)+' '+(5*s)+' '+(-4*s)+' '+(5*s)+' '+(4*s)+' Z',fill:'#324b43'},ornaments);
 }
 function focusPlace(width){const p=selectedPoint();if(p)view=centeredAtlas(local(p,b),width,b,outer)}
+function fitPlaces(){const pts=focusIndices().map(i=>data.places[i].candidates[0]?.coordinates).filter(Boolean).map(p=>local(p,b));if(!pts.length)return;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const w=Math.max(b.w,(x1-x0)*1.45,(y1-y0)*b.w/b.h*1.45);view=centeredAtlas([(x0+x1)/2,(y0+y1)/2],w,b,outer);apply()}
+$('fitPlaces').hidden=!(adapted.full&&adapted.focus?.size>1);$('fitPlaces').onclick=fitPlaces;
 function select(i,j=0,focus=false){selected=i;active=j;svg.dataset.placeId=data.places[i].id;svg.dataset.placeName=data.places[i].name;if(focus)focusPlace(isGalilee(selectedPoint())?Math.min(view.w,b.w):Math.max(b.w*5,Math.min(view.w,b.w*12)));renderDetails();apply()}
 function dom(tag,text,parent,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
 function renderList(){
@@ -110,7 +113,7 @@ $('placeSearch').oninput=e=>{search=e.target.value;renderList()};
 $('allPlaces').hidden=!adapted.full||!adapted.focus;
 $('allPlaces').onclick=()=>{showAll=!showAll;$('allPlaces').textContent=showAll?'Current verse':'All NT places';renderList()};
 function renderDetails(){renderList();
- const p=data.places[selected],d=$('detail');d.replaceChildren();dom('div','Ancient place',d,'eyebrow');dom('h2',p.name,d);if(p.greek)dom('div',p.greek,d,'greek');
+ const p=data.places[selected],d=$('detail');d.replaceChildren();dom('div','Ancient place',d,'eyebrow');dom('h2',p.name,d);if(p.greek)dom('div',p.greek,d,'greek');const review=index?.verseLinks?.[requestedRef]?.find(l=>l.id===p.id)?.reviewStatus;if(review)dom('p',review==='greek-reviewed'?'Explicit Greek place reference reviewed.':review==='review-required'?'Provisional source association — needs Greek review.':'Provisional source association — automated name match, not individually reviewed.',d,'note');
  dom('p',!p.candidates.length?'No usable mapped coordinates are available.':p.candidates.length>1?'Multiple source identifications. Select a candidate to see its position.':adapted.full?'One mapped source identification; the location may still be approximate.':'The pilot source reports high agreement on this location.',d);
  for(const [j,c] of p.candidates.entries()){const row=dom('div','',d,'candidate'),left=dom('div','',row);dom('strong',c.label,left);dom('div',c.confidence+(adapted.full?' · '+(c.coordinateType||'coordinate type unspecified'): ' confidence'),left,'note');const q=dom('button',j===active?'Selected':'Locate',row);q.onclick=()=>select(selected,j,true)}
  if(p.refs.length){dom('div',adapted.full?'Source-associated NT verses':'Selected NT references',d,'eyebrow');for(const ref of p.refs){const m=ref.match(/^(\w+) (\d+):(\d+)$/),key=isValidRef(ref)?ref:m?m[1].toLowerCase()+'.'+m[2]+'.'+m[3]:'';const a=dom('a',isValidRef(ref)?refLabel(ref):ref,d,'ref');a.href=key?'../#'+key:'../';if(embedded){a.target='_blank';a.rel='noopener'}a.title='Open verse in the Bible reader'}}
@@ -123,7 +126,7 @@ svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClien
 svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;moved=false;drag={x:e.clientX,y:e.clientY,v:{...view},id:e.pointerId};if(!e.target.closest('.place'))svg.setPointerCapture(e.pointerId)});
 svg.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;svg.classList.add('drag');const r=svg.getBoundingClientRect();view=clampAtlas({x:drag.v.x-dx/r.width*drag.v.w,y:drag.v.y-dy/r.height*drag.v.h,w:drag.v.w},b,outer);apply()});
 for(const event of ['pointerup','pointercancel','pointerleave'])svg.addEventListener(event,()=>{drag=null;svg.classList.remove('drag');if(event!=='pointerup')moved=false});
-select(first,0,adapted.full);
+select(first,0,adapted.full);if(groupView)fitPlaces();
 async function terrain(){
  const t=tileRange(b),w=(t.x1-t.x0+1)*256,h=(t.y1-t.y0+1)*256,c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true}),jobs=[];
  for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)jobs.push(new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{ctx.drawImage(img,(x-t.x0)*256,(y-t.y0)*256);resolve()};img.onerror=()=>reject(Error('Terrain tile unavailable'));img.src='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+Z+'/'+x+'/'+y+'.png'}));

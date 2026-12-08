@@ -16,6 +16,9 @@ for(const links of Object.values(index.verseLinks))for(const link of links)asser
 assert.equal(adaptIndex(null,pilot,'john.1.44').places.length,4);
 assert(adaptIndex(index,pilot,'john.1.44').focus.has('a91b732'));
 assert(adaptIndex(index,pilot,'john.3.16').focus.size===0);
+assert(!index.verseLinks['acts.19.40']?.some(l=>index.places[l.id].name==='Rome'));
+const seven=index.verseLinks['revelation.1.11'];assert.equal(seven.length,7);assert(seven.every(l=>l.reviewStatus==='greek-reviewed'&&l.greekTokenIndices.length===1));
+assert.equal(index.verseLinks['acts.28.16'].find(l=>index.places[l.id].name==='Rome').reviewStatus,'greek-reviewed');
 console.log('Full NT geography integration fixtures passed:',index.stats);
 
 const rome=atlas.places.find(p=>/^Rome$/.test(p.name));

@@ -1,4 +1,4 @@
-const APP_VERSION='v0.132';
+const APP_VERSION='v0.133';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -40,9 +40,10 @@ function refreshGeography(close=true){
  const ref=state.slug+'.'+state.chapter+'.'+state.verse;
  const places=ntGeography?(ntGeography.verseLinks[ref]||[]).map(l=>({id:l.id,name:ntGeography.places[l.id].name})):globalThis.DgtGeographyLinks?.[ref]||[];
  geoLinks.hidden=!places.length;
- for(const p of places){
-  const a=document.createElement('a');a.textContent='Map: '+p.name;a.className='geography-link';a.title='Source-derived geographical association; identification may be uncertain';
-  const url='geography/nt.html?'+new URLSearchParams({place:p.id,ref,name:p.name,v:APP_VERSION});
+ const options=places.length>1?[{id:'',name:'All places ('+places.length+')',all:true},...places]:places;
+ for(const p of options){
+  const a=document.createElement('a');a.textContent='Map: '+p.name;a.className='geography-link';a.title=p.all?'Show all associated places on one map':'Geographical association; identification may be uncertain';
+  const url='geography/nt.html?'+new URLSearchParams(p.all?{ref,all:'1',v:APP_VERSION}:{place:p.id,ref,name:p.name,v:APP_VERSION});
   a.href=url;
   a.addEventListener('click',e=>{
    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||typeof geoDialog.showModal!=='function')return;

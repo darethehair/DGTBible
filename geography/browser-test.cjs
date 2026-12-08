@@ -25,6 +25,15 @@ const base='http://127.0.0.1:8765/';
   await frame.getByRole('button',{name:'Wide',exact:true}).click();
   assert(await frame.locator('#wideRelief').isVisible(),'Wide relief must be visible');
   assert(await frame.locator('#map .place').count()>0,'Rome marker must remain visible in wide view');
+  await page.goto(base+'#acts.19.40');
+  await page.waitForFunction(()=>document.querySelector('#studyPosition')?.textContent.includes('19:40'));
+  assert.equal(await page.getByRole('link',{name:'Map: Rome',exact:true}).count(),0);
+  await page.goto(base+'#revelation.1.11');
+  const all=page.getByRole('link',{name:'Map: All places (7)',exact:true});await all.waitFor({timeout:30000});await all.click();
+  await frame.locator('#map[data-place-name]').waitFor();
+  await frame.locator('#wideRelief[data-loaded="true"]').waitFor({state:'attached',timeout:20000});
+  const ids=await frame.locator('#map .place').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.dataset.placeId))]);
+  assert.equal(ids.length,7,'All seven churches should be visible together');
   assert.deepEqual(errors,[]);
   // Simulate unavailable full atlas data. Never display Bethsaida or another place.
   const fallback=await browser.newPage({serviceWorkers:'block'});
