@@ -80,6 +80,30 @@ def review(index,records):
             indices=sorted({i for h in row["matches"] for i in h["greekTokenIndices"]})
             row["evidence"]={"greek":verse["greek"],"dgt":verse["dgt"],"sourceAligned":aligned,
                 "tokens":[{"index":i,"greek":greek[i]["text"],"strong":tags[i].get("strongs"),"morph":tags[i].get("morph"),"gloss":tags[i].get("gloss")} for i in indices if aligned and i<len(tags)]}
+    # Stronger automated evidence requires agreement of the two translation
+    # layers, a single aligned location-tagged Greek token, and a lexical
+    # identity independently established by an explicit reviewed occurrence.
+    reviewed_codes=defaultdict(set)
+    for row in rows.values():
+        if row["status"]!="greek-reviewed":continue
+        verse,tags=all_verses[row["ref"]]
+        greek=verse.get("alignment",{}).get("greek",[])
+        if len(tags)!=len(greek) or not all(norm(a["original"]) and norm(a["original"])==norm(b["text"]) for a,b in zip(tags,greek)):continue
+        for i in row["reviewedGreekTokenIndices"]:
+            t=tags[i]
+            if not t.get("synthetic") and str(t.get("morph","")).endswith("-L") and t.get("strongs"):
+                reviewed_codes[t["strongs"]].add(row["placeId"])
+    for row in rows.values():
+        if row["status"]!="name-match-candidate":continue
+        ev=row["evidence"]
+        if not ev["sourceAligned"] or len(ev["tokens"])!=1:continue
+        t=ev["tokens"][0]
+        if not str(t["morph"]).endswith("-L") or reviewed_codes[t["strong"]]!={row["placeId"]}:continue
+        if t["strong"] in {"G2474","G2448","G2194","G3508","G3735","G0086"}:continue
+        layers={h["layer"] for h in row["matches"] if h["greekTokenIndices"]==[t["index"]]}
+        if layers!={"dgt","literal"}:continue
+        row["status"]="greek-cross-checked"
+        row["crossCheckedGreekTokenIndices"]=[t["index"]]
     # Use TAGNT's explicit location morphology independently of English names.
     # Only positional matches against the SBLGNT alignment qualify.
     forward=defaultdict(set)
@@ -110,8 +134,27 @@ def review(index,records):
             reverse.append({"ref":ref,"greekTokenIndex":i,"strong":code,"greek":t["original"],"gloss":t.get("gloss"),"status":"unmatched-location-token"})
     for item in reverse:
         item["suggestedPlaces"]=[{"id":pid,"name":index["places"][pid]["name"],"alignedExamples":n} for pid,n in codes[item["strong"]].most_common(4)]
+    # Preserve unresolved candidates, but classify unambiguously non-map
+    # references without pretending that all ethnonyms are non-geographical.
+    nonmap_refs={
+        "matthew.2.6","matthew.8.10","matthew.9.33","matthew.10.6","matthew.15.24","matthew.15.31","matthew.19.28","matthew.27.9","matthew.27.42",
+        "mark.12.29","mark.15.32","luke.1.16","luke.1.54","luke.1.68","luke.1.80","luke.2.25","luke.2.32","luke.2.34","luke.4.25","luke.4.27","luke.7.9","luke.22.30","luke.24.21",
+        "john.1.31","john.1.49","john.3.10","john.12.13","acts.4.10","acts.4.27","acts.5.21","acts.5.31","acts.7.23","acts.7.37","acts.7.42","acts.9.15","acts.10.36","acts.13.17","acts.13.23","acts.13.24","acts.28.20",
+        "romans.9.6","romans.9.27","romans.9.31","romans.10.19","romans.10.21","romans.11.2","romans.11.7","romans.11.25","1corinthians.10.18","2corinthians.3.7","2corinthians.3.13","galatians.6.16","ephesians.2.12","philippians.3.5","hebrews.8.8","hebrews.8.10","hebrews.11.22","revelation.2.14","revelation.7.4","revelation.21.12"
+    }
+    for item in reverse:
+        ref,code=item["ref"],item["strong"]
+        reason=None
+        if code=="G0086":reason="Hades is not a terrestrial mapped location."
+        elif code=="G2474" and ref in nonmap_refs:reason="Israel denotes a people, not a named territory in this context."
+        elif ref=="romans.9.13" and code=="G2269H":reason="Esau is a person."
+        elif ref=="revelation.7.8" and code=="G2194":reason="Zebulun denotes a tribe."
+        elif ref=="hebrews.12.22":reason="Heavenly gathering; not a terrestrial map reference."
+        if reason:
+            item["resolution"]="not-terrestrial-place"
+            item["reason"]=reason
     report["reverse"]=reverse
-    report["reverseStats"]={**coverage,"distinctLocationCodes":len(tags_count),"reverseCandidates":len(reverse)}
+    report["reverseStats"]={**coverage,"distinctLocationCodes":len(tags_count),"reverseCandidates":sum("resolution" not in item for item in reverse),"classifiedNonmap":sum(item.get("resolution")=="not-terrestrial-place" for item in reverse)}
     report["stats"]=dict(Counter(row["status"] for row in rows.values()))
     index["sourceStats"]=dict(index["stats"])
     for ref,pid in excluded:
@@ -123,6 +166,8 @@ def review(index,records):
             link["reviewStatus"]=row["status"]
             if row["status"]=="greek-reviewed":
                 link["greekTokenIndices"]=row["reviewedGreekTokenIndices"]
+            elif row["status"]=="greek-cross-checked":
+                link["greekTokenIndices"]=row["crossCheckedGreekTokenIndices"]
     index["stats"]["verses"]=len(index["verseLinks"])
     index["stats"]["associations"]=sum(map(len,index["verseLinks"].values()))
     index["status"]="Greek-reviewed links distinguished from provisional source candidates; review ongoing"
@@ -155,5 +200,6 @@ def main():
             ev=group[0]["evidence"]
             print("FWD",ref,"; ".join(r["placeName"] for r in group),ev["greek"],ev["dgt"],sep="|")
         for row in report["reverse"]:
+            if row.get("resolution"):continue
             print("REV",row["ref"],row["strong"],row["greek"],row["gloss"],",".join(p["name"] for p in row["suggestedPlaces"]),row["status"],sep="|")
 if __name__=="__main__":main()
