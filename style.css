@@ -207,3 +207,6 @@ html[data-theme="dark"] .ms-dialog{background:#17221d;color:#e8ece9}
 .ms-viewport{width:100%;height:min(68vh,800px);height:min(68dvh,800px);overflow:auto;background:#221f18;cursor:grab;overscroll-behavior:contain;touch-action:pan-x pan-y}
 .ms-stage{min-width:100%;margin:0 auto}
 @media(max-width:600px){.ms-dialog{padding:.4rem}.ms-toolbar{gap:.3rem}.ms-viewport{height:64vh;height:64dvh}}
+
+/* Optional geography pilot: separate from translation alignment. */
+.geography-links:not([hidden]){display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.geography-link{font-size:.9rem;text-decoration:underline;color:inherit}.geography-dialog{box-sizing:border-box;width:min(95vw,1200px);max-width:95vw;height:min(90vh,820px);max-height:90vh;padding:0;border:1px solid #84978b;border-radius:10px;background:#f5f3eb;color:#263d3a}.geography-dialog[open]{display:flex;flex-direction:column}.geography-dialog::backdrop{background:#0009}.geography-dialog-head{display:flex;justify-content:space-between;align-items:center;padding:.5rem 1rem;gap:.5rem}.geography-dialog-head button{color:#263d3a;background:#fffdf7}.geography-dialog iframe{border:0;width:100%;flex:1;min-height:0}

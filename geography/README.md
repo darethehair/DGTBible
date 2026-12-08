@@ -1,6 +1,6 @@
 # DGTBible geography laboratory — Galilee pilot
 
-This standalone pilot is not part of the Bible reader, service worker, or protected translation. It uses a Web Mercator projection, source geometry, selectable ancient-place candidates, pan/zoom, and optional live terrain shading. Modern landscape is not a reconstruction of ancient water levels or borders.
+The Galilee pilot is available as a standalone atlas and as an optional Study-mode map dialog for its ten explicitly indexed verse/place associations. The service worker caches the atlas shell and source geometry, but not live terrain. No protected translation or alignment records are changed. It uses a Web Mercator projection, source geometry, selectable ancient-place candidates, pan/zoom, and optional live terrain shading. Modern landscape is not a reconstruction of ancient water levels or borders.
 
 ## Sources and licenses
 
@@ -11,6 +11,6 @@ This standalone pilot is not part of the Bible reader, service worker, or protec
 
 ## Verification
 
-Run `node geography/test.mjs` and `node --check geography/atlas.mjs`. Serve the repository with `python3 -m http.server 8000` and open `/geography/`. The pilot has no API key and no third-party JavaScript dependency. The source coordinates and geometries are real, but the browser terrain availability, cartographic rendering, mobile behavior and ancient-site interpretation still require user evaluation. Reference links currently open the Bible reader with the reference visible in the link label; verse-specific navigation and occurrence-level linkage are not yet implemented.
+Run `node geography/test.mjs` and `node --check geography/atlas.mjs`. Serve the repository with `python3 -m http.server 8000` and open `/geography/`. The pilot has no API key and no third-party JavaScript dependency. The source coordinates and geometries are real, but the browser terrain availability, cartographic rendering, mobile behavior and ancient-site interpretation still require user evaluation. Reference links now open the exact verse. The Study-mode links select the corresponding place in the atlas. These are verse-level pilot associations only, not occurrence-level annotations or a complete NT index. The full atlas remains accessible directly and the dialog does not fetch the atlas until opened.
 
-Next: verify the visual prototype, package a regional elevation raster for offline use, then develop a pinned full-NT verse-to-place index and link it to exact source occurrences. Do not modify reviewed NT records.
+Next: verify the visual prototype and reader dialog in a real browser, package a regional elevation raster for offline use, then develop a pinned full-NT verse-to-place index and link it to exact source occurrences. Do not modify reviewed NT records.

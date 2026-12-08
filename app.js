@@ -1,4 +1,4 @@
-const APP_VERSION='v0.127';
+const APP_VERSION='v0.128';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -28,6 +28,26 @@ const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStora
 let rangeRows=[],rangeLookup='',rangeGeneration=0;
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
 const $=id=>document.getElementById(id);
+// Pilot geography: only verified pilot verse associations; no atlas/terrain request until opened.
+const geoLinks=$('geographyLinks'),geoDialog=$('geographyDialog'),geoFrame=$('geographyFrame');
+function closeGeography(){if(geoDialog.open)geoDialog.close();geoFrame.removeAttribute('src')}
+$('closeGeography').addEventListener('click',closeGeography);
+geoDialog.addEventListener('close',()=>{if(!geoDialog.open)geoFrame.removeAttribute('src')});
+function refreshGeography(){
+ closeGeography();geoLinks.replaceChildren();
+ const ref=state.slug+'.'+state.chapter+'.'+state.verse,places=globalThis.DgtGeographyLinks?.[ref]||[];
+ geoLinks.hidden=!places.length;
+ for(const p of places){
+  const a=document.createElement('a');a.textContent='Map: '+p.name;a.className='geography-link';
+  const url='geography/?'+new URLSearchParams({place:p.id,ref});
+  a.href=url;
+  a.addEventListener('click',e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||typeof geoDialog.showModal!=='function')return;
+   e.preventDefault();geoFrame.src=url+'&embed=1';geoDialog.showModal();
+  });
+  geoLinks.append(a);
+ }
+}
 // Optional manuscript display: no module, coordinate index or photo fetch while off.
 let manuscriptModule=null,manuscriptViewer=null,manuscriptTicket=0,manuscriptKey='';
 const manuscriptToggle=$('showManuscript'),manuscriptPanel=$('manuscriptPanel'),manuscriptContent=$('manuscriptContent');
@@ -177,6 +197,7 @@ function renderStudy(){
  const notes=verse.notes||[];$('notesWrap').hidden=!notes.length;$('notes').innerHTML=notes.map(n=>`<p>${esc(n)}</p>`).join('');
  const ai=$('alignmentNotice');ai.hidden=!!verse.alignment;ai.textContent=verse.alignment?'':'Word alignment for this verse has not yet been manually curated.';
  const ci=availableChapters.indexOf(state.chapter),first=state.data.verses[0].v,last=state.data.verses.at(-1).v;$('prevVerse').disabled=ci===0&&state.verse===first;$('nextVerse').disabled=ci===availableChapters.length-1&&state.verse===last;$('studyPosition').textContent=refText();
+ refreshGeography();
  void refreshStudyManuscript();
 }
 function goToChapterVerse(v){

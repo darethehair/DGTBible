@@ -219,6 +219,11 @@ jobs:
             python -c 'import json; d=json.load(open("manuscript-engine/geometry-index.json")); assert d["schema"]==1 and len(d["pages"])==267'
           fi
           python scripts/build-sinaiticus-index.py --self-test
+      - name: Test geography pilot
+        run: |
+          node --check geography/atlas.mjs
+          node --check geography/verse-links.js
+          node geography/test.mjs
       - name: Cache pinned manuscript line index
         id: manuscript-cache
         uses: actions/cache@v4
