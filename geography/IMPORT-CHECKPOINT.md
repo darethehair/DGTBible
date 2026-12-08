@@ -30,3 +30,7 @@ Do not repeat completed translation reviews or import work.
 ## v0.131 Rome regression
 
 User reported that Acts 28:16 opened a map of Bethsaida. The atlas previously silently substituted a default Galilee marker when a requested place was missing. The reader now uses a distinct versioned atlas entry point, the atlas rejects mismatched or missing requested IDs instead of substituting a place, and the geography verification workflow tests the actual reader dialog with Chromium (Rome and missing-data scenarios). The exact cause of the user's browser's stale/missing data was not reproduced locally. Verify browser CI and Pages deployment before claiming the issue resolved.
+
+## v0.132 regional terrain
+
+User requested elevation on zoom-out. Added bundled Mapzen z6 regional hypsometric relief with hillshade, land clipping and offline caching. Changed the Chromium test runner to Ubuntu 24.04 because the v0.131 browser test could not install on Ubuntu 26.04. The Pages workflow now runs the actual browser regression before deployment as well as the geography workflow. Both build and real browser results remain to be verified.

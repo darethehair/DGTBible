@@ -23,7 +23,7 @@ const outer=context?contextExtent(wideContext?.bounds||[8,22,52,48],b):{x:0,y:0,
 const isGalilee=p=>p&&p[0]>=pilot.bounds[0]&&p[0]<=pilot.bounds[2]&&p[1]>=pilot.bounds[1]&&p[1]<=pilot.bounds[3];
 const selectedPoint=()=>data.places[selected]?.candidates[active]?.coordinates;
 const focusIndices=()=>data.places.map((p,i)=>i).filter(i=>!adapted.focus||adapted.focus.has(data.places[i].id));
-if(adapted.full){$('atlasTitle').textContent='The world of the New Testament';$('atlasIntro').textContent='Explore source-derived places in the current verse or search the entire atlas.';$('atlasFoot').textContent='Source-derived verse associations, not individually verified against the Greek. Regional markers are representative points, not exact sites; modern coastlines are not ancient borders. Source scores are not probabilities.'}
+if(adapted.full){$('atlasTitle').textContent='The world of the New Testament';$('atlasIntro').textContent='Explore source-derived places in the current verse or search the entire atlas.';$('atlasFoot').textContent='Source-derived verse associations, not individually verified against the Greek. Regional markers are representative points, not exact sites; modern coastlines are not ancient borders. Source scores are not probabilities. Regional elevation is generalized modern relief.'}
 let showAll=!adapted.focus, search='';
 const returnLink=document.getElementById('returnReader');
 if(validRef){returnLink.href='../#'+requestedRef;returnLink.textContent='Return to verse'}
@@ -33,15 +33,27 @@ function el(tag,attrs={},parent=svg){const e=document.createElementNS(NS,tag);fo
 function txt(parent,x,y,t,attrs={}){const e=el('text',{x,y,...attrs},parent);e.textContent=t;return e}
 function path(rings){return rings.map(r=>r.map((p,i)=>{const [x,y]=local(p,b);return (i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}).join(' ')+' Z').join(' ')}
 el('rect',{x:outer.x,y:outer.y,width:outer.w,height:outer.h,fill:'#9fc3c6'});
+let wideRelief=null,wideReliefLoaded=false,localReliefLoaded=false;
+function terrainStatus(){
+ $('terrain').textContent=localReliefLoaded&&isGalilee(selectedPoint())&&view.w<=b.w*2.5?'Galilee detailed relief · Mapzen / USGS':wideReliefLoaded?'Regional shaded elevation · Mapzen / USGS / NOAA':'Generalized land and water · elevation unavailable';
+}
 if(context){
  for(const rings of context.land)el('path',{d:path(rings),fill:'#e7e4cf','fill-rule':'evenodd'});
+ if(wideContext){
+  const defs=el('defs'),clip=el('clipPath',{id:'terrainLand',clipPathUnits:'userSpaceOnUse'},defs);
+  for(const rings of context.land)el('path',{d:path(rings),'clip-rule':'evenodd'},clip);
+  wideRelief=el('image',{id:'wideRelief',x:outer.x,y:outer.y,width:outer.w,height:outer.h,preserveAspectRatio:'none','clip-path':'url(#terrainLand)'});
+  wideRelief.addEventListener('load',()=>{wideReliefLoaded=true;wideRelief.dataset.loaded='true';apply()});
+  wideRelief.addEventListener('error',()=>{wideReliefLoaded=false;terrainStatus()});
+  wideRelief.setAttribute('href','./generated/relief.png');
+ }
  for(const rings of context.lakes)el('path',{d:path(rings),fill:'#9fc3c6','fill-rule':'evenodd'});
 }
 const localLand=el('rect',{x:0,y:0,width:b.w,height:b.h,fill:'#e7e4cf'});
 const relief=el('image',{x:0,y:0,width:b.w,height:b.h,preserveAspectRatio:'none'});
 el('path',{d:path(data.lake.coordinates),fill:'#9fc3c6',stroke:'#6a999e','stroke-width':1.3,'fill-rule':'evenodd','vector-effect':'non-scaling-stroke'});
 const labels=el('g'),markers=el('g'),ornaments=el('g');
-function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=localScale?'':'none';relief.style.display=localScale?'':'none';$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local · generalized coastline'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw()}
+function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=localScale&&(!wideReliefLoaded||localReliefLoaded)?'':'none';relief.style.display=localScale&&localReliefLoaded?'':'none';terrainStatus();$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local · regional relief'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw()}
 function draw(){labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();const s=view.w/b.w;
 const zoomRatio=view.w/b.w;
 if(context&&zoomRatio>2.5){
@@ -121,6 +133,6 @@ async function terrain(){
  const palette=[[-220,[224,218,180]],[0,[218,222,181]],[250,[195,204,161]],[550,[200,190,150]],[950,[190,166,134]],[1600,[225,214,192]]];
  function color(v){let j=1;while(j<palette.length-1&&v>palette[j][0])j++;const [l,c1]=palette[j-1],[r,c2]=palette[j],f=Math.max(0,Math.min(1,(v-l)/(r-l)));return c1.map((x,k)=>x+(c2[k]-x)*f)}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,dx=(z[y*w+Math.min(w-1,x+1)]-z[y*w+Math.max(0,x-1)])/(2*meters),dy=(z[Math.min(h-1,y+1)*w+x]-z[Math.max(0,y-1)*w+x])/(2*meters),light=(.55*dx+.55*dy+.78)/Math.hypot(1,dx*1.7,dy*1.7),shade=Math.max(.68,Math.min(1.22,1+(light-.78)*.75)),rgb=color(z[i]);for(let k=0;k<3;k++)a[4*i+k]=Math.min(255,rgb[k]*shade);a[4*i+3]=255}
- ctx.putImageData(im,0,0);const crop=document.createElement('canvas');crop.width=Math.ceil(b.w);crop.height=Math.ceil(b.h);crop.getContext('2d').drawImage(c,b.x-t.x0*256,b.y-t.y0*256,b.w,b.h,0,0,crop.width,crop.height);relief.setAttribute('href',crop.toDataURL('image/png'));$('terrain').textContent='Galilee shaded elevation · wider views use Natural Earth';
+ ctx.putImageData(im,0,0);const crop=document.createElement('canvas');crop.width=Math.ceil(b.w);crop.height=Math.ceil(b.h);crop.getContext('2d').drawImage(c,b.x-t.x0*256,b.y-t.y0*256,b.w,b.h,0,0,crop.width,crop.height);relief.setAttribute('href',crop.toDataURL('image/png'));localReliefLoaded=true;apply();
 }
-terrain().catch(()=>{$('terrain').textContent='Local elevation unavailable · showing source water and land geometry.'});
+terrain().catch(()=>{terrainStatus()});

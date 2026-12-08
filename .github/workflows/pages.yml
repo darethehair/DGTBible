@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -224,12 +224,24 @@ jobs:
           node --check geography/atlas.mjs
           node --check geography/verse-links.js
           node geography/test.mjs
+      - name: Set up regional elevation build
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Build and test full NT geography atlas
         run: |
+          python -m pip install numpy==2.2.6 pillow==11.3.0
           python scripts/build-nt-geography.py --source "$RUNNER_TEMP/ancient-geography.jsonl"
           python scripts/build-nt-atlas-context.py
+          python scripts/build-nt-atlas-relief.py
           node --check geography/nt-atlas-data.mjs
           node geography/test-nt-atlas.mjs
+      - name: Verify geography in actual browser before deploying
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dgt-browser" playwright@1.57.0
+          "$RUNNER_TEMP/dgt-browser/node_modules/.bin/playwright" install --with-deps chromium
+          python -m http.server 8765 > "$RUNNER_TEMP/dgt-server.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node geography/browser-test.cjs
       - name: Cache pinned manuscript line index
         id: manuscript-cache
         uses: actions/cache@v4

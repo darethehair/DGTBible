@@ -22,3 +22,7 @@ Next: verify wide/local transitions and the reader dialog in a real browser, pac
 ## Full New Testament atlas (v0.130)
 
 The build now generates the independent NT candidate index and a wider Natural Earth 1:50m context from the same pinned public-domain revision. Study mode shows source-associated places for the current verse; the atlas supports searching all imported records and selecting alternative identifications. Source scores are not probabilities, and verse associations have not yet been individually verified against Greek occurrences. Region/road coordinates are representative points, not historical boundaries. Local relief remains Galilee-only. Generated assets are cached when available; the original pilot remains an offline fallback. See [import checkpoint](IMPORT-CHECKPOINT.md).
+
+## Regional shaded relief (v0.132)
+
+`python scripts/build-nt-atlas-relief.py` uses Mapzen Terrarium z6 elevation (existing attribution above; USGS/SRTM/GMTED and NOAA/ETOPO1), assembles and shades a modern elevation mosaic in Web Mercator, and packages a PNG for offline use across the full NT atlas. Install Pillow and NumPy to run the build locally. The browser clips the image to Natural Earth land polygons and restores the water overlay; the detailed Galilee relief is retained when available. The map is modern, generalized elevation, not ancient shoreline reconstruction. The regional raster is derived from the public terrain tiles at build time, not dynamically fetched while zooming.

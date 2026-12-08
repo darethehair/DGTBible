@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/build-nt-geography.py'
       - 'scripts/build-nt-atlas-context.py'
+      - 'scripts/build-nt-atlas-relief.py'
       - 'geography/**'
       - '.github/workflows/nt-geography-index.yml'
   workflow_dispatch:
@@ -12,12 +13,13 @@ permissions:
   contents: read
 jobs:
   compile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python3 -m pip install numpy==2.2.6 pillow==11.3.0
       - run: python3 scripts/build-nt-geography.py --self-test
       - run: |
           set -o pipefail
@@ -25,6 +27,7 @@ jobs:
           test -s geography/generated/nt-index.json
           test -s geography-stats.txt
           python3 scripts/build-nt-atlas-context.py
+          python3 scripts/build-nt-atlas-relief.py
           node --check geography/atlas.mjs
           node geography/test-nt-atlas.mjs
       - name: Test actual reader and atlas in Chromium
@@ -44,5 +47,6 @@ jobs:
           path: |
             geography/generated/nt-index.json
             geography/generated/context.json
+            geography/generated/relief.png
             geography-stats.txt
           if-no-files-found: error

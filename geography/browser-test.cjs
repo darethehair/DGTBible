@@ -21,7 +21,9 @@ const base='http://127.0.0.1:8765/';
   await frame.locator('#map[data-place-name="Rome"]').waitFor({timeout:20000});
   assert.equal(await frame.locator('#detail h2').textContent(),'Rome');
   assert(await frame.locator('#map .place').count()>0,'Rome marker must be in view');
+  await frame.locator('#wideRelief[data-loaded="true"]').waitFor({state:'attached',timeout:20000});
   await frame.getByRole('button',{name:'Wide',exact:true}).click();
+  assert(await frame.locator('#wideRelief').isVisible(),'Wide relief must be visible');
   assert(await frame.locator('#map .place').count()>0,'Rome marker must remain visible in wide view');
   assert.deepEqual(errors,[]);
   // Simulate unavailable full atlas data. Never display Bethsaida or another place.
@@ -30,6 +32,6 @@ const base='http://127.0.0.1:8765/';
   await fallback.goto(base+'geography/nt.html?place='+romeLink.id+'&ref=acts.28.16&name=Rome');
   await fallback.getByRole('heading',{name:'Rome — map unavailable'}).waitFor({timeout:15000});
   assert(await fallback.locator('#panel').isHidden());
-  console.log('Browser regression passed: reader opens Rome; wide zoom keeps Rome; missing data never substitutes a Galilee place');
+  console.log('Browser regression passed: reader opens Rome; wide zoom keeps Rome and regional elevation; missing data never substitutes a Galilee place');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
