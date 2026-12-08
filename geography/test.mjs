@@ -5,9 +5,10 @@ await import('./verse-links.js');const expected={};for(const p of d.places)for(c
 
 const {contextExtent,clampAtlas,centeredAtlas,scaleBarKm,latitudeAt}=await import('./geometry.mjs');
 const context=JSON.parse(readFileSync(new URL('./context.json',import.meta.url)));
-const outer=contextExtent([9,24,51,46],b);assert(outer.w>b.w*50);assert(outer.x<0&&outer.y<0);
+const outer=contextExtent([8,22,52,48],b);assert(outer.w>b.w*50);assert(outer.x<0&&outer.y<0);
 for(const group of [context.land,context.lakes]){assert(group.length>3);for(const poly of group)for(const ring of poly){assert.deepEqual(ring[0],ring.at(-1));for(const [x,y] of ring){assert(Number.isFinite(x)&&Number.isFinite(y));assert(x>=7&&x<=53&&y>=22&&y<=48)}}}
 assert(context.cities.some(c=>c.name==='Rome'));assert(context.cities.some(c=>c.name==='Jerusalem'));
 const point=local(d.places[0].candidates[0].coordinates,b);
 for(const width of [b.w/4,b.w,b.w*9,outer.w]){const v=centeredAtlas(point,width,b,outer);assert(point[0]>=v.x&&point[0]<=v.x+v.w&&point[1]>=v.y&&point[1]<=v.y+v.h);assert(v.w<=outer.w);assert(Math.abs(v.w/v.h-b.w/b.h)<1e-9)}
 assert.equal(clampAtlas({x:-1e9,y:-1e9,w:b.w},b,outer).x,outer.x);assert(scaleBarKm(outer.w,35)>scaleBarKm(b.w,35));assert(Math.abs(latitudeAt(project([35,33])[1])-33)<1e-8);console.log('Wider atlas fixtures passed');
+for(const name of ['Rome','Athens','Jerusalem','Baghdad']){const city=context.cities.find(c=>c.name===name);assert(city);const [x,y]=local(city.coordinates,b);assert(x>=outer.x&&x<=outer.x+outer.w&&y>=outer.y&&y<=outer.y+outer.h,name+' must be visible in Wide view')}

@@ -2,7 +2,7 @@ import {Z,extent,local,contextExtent,clampAtlas,centeredAtlas,scaleBarKm,latitud
 const data=await fetch('./galilee.json').then(r=>{if(!r.ok)throw Error('Map data unavailable');return r.json()});
 const $=id=>document.getElementById(id),svg=$('map'),NS='http://www.w3.org/2000/svg',b=extent(data.bounds);
 const context=await fetch('./context.json').then(r=>{if(!r.ok)throw Error('Context unavailable');return r.json()}).catch(()=>null);
-const outer=context?contextExtent([9,24,51,46],b):{x:0,y:0,w:b.w,h:b.h};
+const outer=context?contextExtent([8,22,52,48],b):{x:0,y:0,w:b.w,h:b.h};
 const params=new URLSearchParams(location.search),embedded=params.get('embed')==='1';
 const requestedRef=params.get('ref')||'',validRef=/^(matthew|mark|luke|john)\.\d+\.\d+$/.test(requestedRef);
 const returnLink=document.getElementById('returnReader');
