@@ -1,0 +1,32 @@
+name: Compile NT geography candidate index
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build-nt-geography.py'
+      - '.github/workflows/nt-geography-index.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/build-nt-geography.py --self-test
+      - run: python3 scripts/build-nt-geography.py | tee geography-stats.txt
+      - run: |
+          echo '### Source-derived NT geography coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat geography-stats.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nt-geography-candidates
+          path: |
+            geography/generated/nt-index.json
+            geography-stats.txt
+          if-no-files-found: error
