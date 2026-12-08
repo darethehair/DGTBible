@@ -42,17 +42,28 @@ def review(index,records):
     for d in decisions:
         ref=d["ref"]; place=d["place"]
         matches=[l for l in index["verseLinks"].get(ref,[]) if re.sub(r"\s+\d+$","",index["places"][l["id"]]["name"]).casefold()==place.casefold()]
+        if d["decision"]=="add":
+            if matches:raise ValueError(f"Addition already exists: {ref} {place}")
+            ids=[pid for pid,p in index["places"].items() if re.sub(r"\s+\d+$","",p["name"]).casefold()==place.casefold()]
+            if len(ids)!=1:raise ValueError(f"Addition cannot resolve place: {place}")
+            pid=ids[0]
+            link={"id":pid,"reviewAdded":True}
+            index["verseLinks"].setdefault(ref,[]).append(link)
+            row={"ref":ref,"placeId":pid,"placeName":index["places"][pid]["name"],"matches":[],"flags":[]}
+            rows[(ref,pid)]=row
+            report["associations"].append(row)
+            matches=[link]
         if len(matches)!=1:raise ValueError(f"Review decision cannot resolve {ref}: {place} ({len(matches)})")
         link=matches[0]; row=rows[(ref,link["id"])]
         row["decision"]=d
         if d["decision"]=="exclude":
             row["status"]="reviewed-excluded"
             excluded.append((ref,link["id"]))
-        elif d["decision"]=="accept":
+        elif d["decision"] in ("accept","add"):
             v=all_verses[ref][0]
             greek=v["alignment"]["greek"]
             positions=[i for i,t in enumerate(greek) if norm(t["text"])==norm(d["greek"])]
-            if len(positions)!=1 or norm(d["greek"]) not in audit.words(v["greek"]):
+            if len(positions)!=d.get("occurrences",1) or audit.words(v["greek"]).count(norm(d["greek"]))!=d.get("occurrences",1):
                 raise ValueError(f"Greek review evidence mismatch: {ref} {place}")
             row["status"]="greek-reviewed"
             row["reviewedGreekTokenIndices"]=positions
