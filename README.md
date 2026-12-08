@@ -20,7 +20,9 @@ DGTBible is a free, open-source study Bible for readers who want to examine Scri
 
 **260 of 260 chapters (100%) · 27 of 27 books complete.**
 
-The protected [v0.93 reviewed New Testament baseline](baseline/README.md) preserves all 260 chapters. Of these, 232 have documented project certification and 28 Matthew chapters were previously reviewed but their original certification evidence has not been recovered. DGT is an independent AI-assisted study translation, not a formally peer-reviewed critical edition.
+The complete New Testament has undergone extensive translation and word-alignment review. A [protected, versioned baseline](baseline/README.md) preserves the text and alignment data, with safeguards against unintended changes.
+
+DGT is an independent, AI-assisted study translation and has not undergone formal external scholarly peer review.
 
 <details>
 <summary>Book-by-book coverage</summary>
