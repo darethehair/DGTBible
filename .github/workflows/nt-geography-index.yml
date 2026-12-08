@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/build-nt-geography.py'
+      - 'scripts/build-nt-atlas-context.py'
+      - 'geography/**'
       - '.github/workflows/nt-geography-index.yml'
   workflow_dispatch:
 permissions:
@@ -22,6 +24,9 @@ jobs:
           python3 scripts/build-nt-geography.py | tee geography-stats.txt
           test -s geography/generated/nt-index.json
           test -s geography-stats.txt
+          python3 scripts/build-nt-atlas-context.py
+          node --check geography/atlas.mjs
+          node geography/test-nt-atlas.mjs
       - run: |
           echo '### Source-derived NT geography coverage' >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
@@ -32,5 +37,6 @@ jobs:
           name: nt-geography-candidates
           path: |
             geography/generated/nt-index.json
+            geography/generated/context.json
             geography-stats.txt
           if-no-files-found: error

@@ -224,6 +224,12 @@ jobs:
           node --check geography/atlas.mjs
           node --check geography/verse-links.js
           node geography/test.mjs
+      - name: Build and test full NT geography atlas
+        run: |
+          python scripts/build-nt-geography.py --source "$RUNNER_TEMP/ancient-geography.jsonl"
+          python scripts/build-nt-atlas-context.py
+          node --check geography/nt-atlas-data.mjs
+          node geography/test-nt-atlas.mjs
       - name: Cache pinned manuscript line index
         id: manuscript-cache
         uses: actions/cache@v4

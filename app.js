@@ -1,4 +1,4 @@
-const APP_VERSION='v0.129';
+const APP_VERSION='v0.130';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -28,17 +28,20 @@ const state={book:'John',slug:'john',chapter:1,verse:1,data:null,mode:localStora
 let rangeRows=[],rangeLookup='',rangeGeneration=0;
 let books=[],availableChapters=[],paragraphStarts={},editorialNotes={},audioPlayer,readingDashboard;
 const $=id=>document.getElementById(id);
-// Pilot geography: only verified pilot verse associations; no atlas/terrain request until opened.
+// Source-derived geography: compact index; atlas and terrain load only when opened.
 const geoLinks=$('geographyLinks'),geoDialog=$('geographyDialog'),geoFrame=$('geographyFrame');
 function closeGeography(){if(geoDialog.open)geoDialog.close();geoFrame.removeAttribute('src')}
 $('closeGeography').addEventListener('click',closeGeography);
 geoDialog.addEventListener('close',()=>{if(!geoDialog.open)geoFrame.removeAttribute('src')});
-function refreshGeography(){
- closeGeography();geoLinks.replaceChildren();
- const ref=state.slug+'.'+state.chapter+'.'+state.verse,places=globalThis.DgtGeographyLinks?.[ref]||[];
+let ntGeography=null;
+fetch('geography/generated/nt-index.json').then(r=>{if(!r.ok)throw Error('Geography unavailable');return r.json()}).then(d=>{if(d.schema!==1||!d.places||!d.verseLinks)throw Error('Invalid geography index');ntGeography=d;if(state.data&&state.mode==='study'&&!geoDialog.open)refreshGeography(false)}).catch(()=>{});
+function refreshGeography(close=true){
+ if(close)closeGeography();geoLinks.replaceChildren();
+ const ref=state.slug+'.'+state.chapter+'.'+state.verse;
+ const places=ntGeography?(ntGeography.verseLinks[ref]||[]).map(l=>({id:l.id,name:ntGeography.places[l.id].name})):globalThis.DgtGeographyLinks?.[ref]||[];
  geoLinks.hidden=!places.length;
  for(const p of places){
-  const a=document.createElement('a');a.textContent='Map: '+p.name;a.className='geography-link';
+  const a=document.createElement('a');a.textContent='Map: '+p.name;a.className='geography-link';a.title='Source-derived geographical association; identification may be uncertain';
   const url='geography/?'+new URLSearchParams({place:p.id,ref});
   a.href=url;
   a.addEventListener('click',e=>{
