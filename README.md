@@ -1,29 +1,103 @@
+<div align="center">
+
 # DGTBible
 
-Original-language New Testament PWA featuring the **DGT — Direct Greek Translation**.
+### Explore the New Testament in its original language.
 
-## Open the app
+A fresh Direct Greek Translation. Four interactive text layers. Ancient manuscript photographs. Audio and reading plans.
 
-**[Launch DGTBible on GitHub Pages](https://darethehair.github.io/DGTBible/)**
+[**Open the Bible reader →**](https://darethehair.github.io/DGTBible/)
 
-Read directly in your browser or use its **Install app** or **Add to Home Screen** option where supported. For a local static copy, run `python3 -m http.server 8000` from the app directory and open `http://localhost:8000/`. See the [reviewed baseline guide](baseline/README.md) for release downloads and checksum verification.
+[Old Testament](https://darethehair.github.io/DGTBible-OT/) · [Audio library](https://github.com/darethehair/DGTBible-Audio) · [Roadmap](ROADMAP.md)
 
-## Current edition
+</div>
 
-- Installable static PWA with no API key or runtime AI cost.
-- **All 27 New Testament books are complete** with SBLGNT Greek, transliteration, literal Greek-order English, fresh DGT English, and linked alignment data.
-- **SBLGNT** Greek base text, licensed under CC BY 4.0.
-- DGT English translation stored locally alongside each verse.
-- Linked Greek/transliteration/literal/DGT highlighting across the completed books, assisted by pinned STEPBible TAGNT word data.
-- Study, Chapter, Compact, Chronological, and custom Passage reading modes with remembered layer preferences.
-- Word/phrase concordance for exact Greek, transliteration and DGT English, with occurrence highlighting; verified Strong's number lookup (e.g. `G0026`) and related Greek inflections.
-- Grammar overlays with explanatory popups, independent Greek/English font and size settings, and Standard/Wide/Full reader widths.
-- Optional inline verse numbers under Appearance for Compact and Chronological modes for clean text copying; the preference is remembered.
-- Light, dark, and system themes with a remembered preference.
-- Amber daggers beside selected textually disputed passages open manuscript notes in supported reading views.
-- Direct verse lookup (`John 1:18`) and shareable links; enter a range (`John 18:36–37`), cross-chapter selection or comma-separated references to open Passage mode with selectable aligned layers (up to 500 verses).
-- Offline cache through a service worker; core Scripture and alignment data are local and do not depend on STEPBible at runtime.
-- GitHub Pages workflow included.
+DGTBible is a free, open-source study Bible for readers who want to examine Scripture beyond a single English translation. Read the complete New Testament in Greek or English, explore how individual words correspond across the text layers, listen to recorded narration, and examine the ancient manuscript itself.
+
+## Translation coverage
+
+![Translation coverage: 260 of 260 chapters, 27 of 27 books](docs/translation-progress.svg)
+
+**260 of 260 chapters (100%) · 27 of 27 books complete.**
+
+The protected [v0.93 reviewed New Testament baseline](baseline/README.md) preserves all 260 chapters. Of these, 232 have documented project certification and 28 Matthew chapters were previously reviewed but their original certification evidence has not been recovered. DGT is an independent AI-assisted study translation, not a formally peer-reviewed critical edition.
+
+<details>
+<summary>Book-by-book coverage</summary>
+
+| Book | Chapters | Status |
+|---|---:|---|
+| Matthew | 28 | Complete |
+| Mark | 16 | Complete |
+| Luke | 24 | Complete |
+| John | 21 | Complete |
+| Acts | 28 | Complete |
+| Romans | 16 | Complete |
+| 1 Corinthians | 16 | Complete |
+| 2 Corinthians | 13 | Complete |
+| Galatians | 6 | Complete |
+| Ephesians | 6 | Complete |
+| Philippians | 4 | Complete |
+| Colossians | 4 | Complete |
+| 1 Thessalonians | 5 | Complete |
+| 2 Thessalonians | 3 | Complete |
+| 1 Timothy | 6 | Complete |
+| 2 Timothy | 4 | Complete |
+| Titus | 3 | Complete |
+| Philemon | 1 | Complete |
+| Hebrews | 13 | Complete |
+| James | 5 | Complete |
+| 1 Peter | 5 | Complete |
+| 2 Peter | 3 | Complete |
+| 1 John | 5 | Complete |
+| 2 John | 1 | Complete |
+| 3 John | 1 | Complete |
+| Jude | 1 | Complete |
+| Revelation | 22 | Complete |
+
+</details>
+
+## Explore Scripture
+
+| | |
+|---|---|
+| **📖 Four text layers**<br>Read the SBL Greek New Testament, transliteration, literal Greek-order English and the Direct Greek Translation side by side. | **🔍 Interactive word study**<br>Hover or select aligned words, explore Strong's numbers and Greek inflections, search exact words and phrases, and inspect grammar overlays. |
+| **📜 Ancient manuscripts**<br>See Codex Sinaiticus alongside the Scripture in Study mode, with approximate physical-line crops and full-page exploration. | **🎧 Audio narration**<br>Listen to available Pocket TTS recordings, choose a narrator and playback speed, follow highlighted verses, and download recordings for offline listening. |
+| **🗓 Reading plans and chronology**<br>Explore the approximate historical sequence, or create a flexible canonical or chronological reading plan with saved progress and audio-assisted reading. | **📱 Offline access**<br>Installable reader with local Scripture, remembered preferences, adjustable typography, light and dark themes, shareable passages and no runtime AI dependency for reading. |
+
+**Try it:** open the [live reader](https://darethehair.github.io/DGTBible/), select John 1:1 in Study mode and hover over a Greek or English word. Open Word study / Concordance or enable the Codex Sinaiticus manuscript checkbox to explore further.
+
+## From Greek to English
+
+| Layer | What it shows |
+|---|---|
+| Greek | The critically edited SBL Greek New Testament (SBLGNT) |
+| Transliteration | Greek words represented in Latin script |
+| Literal English | English glosses in Greek source-word order |
+| Direct English | Fresh, readable DGT English translated directly from Greek |
+
+DGT aims to preserve the source's wording, structure, repetition and theological vocabulary while remaining readable. Occurrence-specific links connect the layers; uncertain relationships and genuinely supplied English are not forced into misleading links. Pinned STEPBible TAGNT data supports lexical identity, morphology and alignment without a runtime dependency.
+
+## Read the ancient manuscript
+
+**Codex Sinaiticus** — explore an ancient Greek New Testament witness in Study mode. The manuscript engine uses the pinned Codex Sinaiticus Project transcription from the University of Birmingham and approximate precomputed line geometry, with remote photographs via Theosis Library.
+
+Select a crop to open the full manuscript page. Coordinates are approximate and can include neighboring text; unavailable or differently numbered passages are not fabricated. This optional noncommercial scholarly-study feature does not alter the SBLGNT or DGT wording. Photographs require an internet connection and have separate reuse terms.
+
+[Manuscript methodology, sources and credits](manuscript-engine/README.md)
+
+## Listen and read
+
+Choose available recorded narrators, control speed, and follow the verse highlighting. Download a chapter, book, reading assignment or narrator for offline playback, or import your own compatible narrator package.
+
+The audio player skips unavailable recordings; reading plans do not mark missing recordings as read. Audio recordings are hosted separately in [DGTBible-Audio](https://github.com/darethehair/DGTBible-Audio), with their own licensing terms.
+
+Read in **Study**, **Chapter**, **Compact**, **Chronological** or custom **Passage** mode. Create a canonical or chronological plan lasting 30, 60, 90, 180, 365 or a custom number of days. Daily assignments are balanced by DGT English word count, and progress can be backed up and restored.
+
+[Chronology methodology](chronology/README.md) · [Personal narrator package format](docs/narrator-package-v1.md)
+
+<details>
+<summary><strong>Detailed reader, audio and reading-plan instructions</strong></summary>
 
 ## Word and phrase study
 
@@ -55,32 +129,37 @@ Select **Today’s reading** to open your assignment at the first unread verse. 
 
 Mark the selected verse, individual verses from the assignment list, or an entire assignment complete, review earlier days, or reschedule unread verses through a chosen completion date. With **Reading with audio**, the player queues the unread verses in assignment order and credits a verse after its recording finishes. Missing recordings remain unread. The plan and cached Scripture work offline.
 
-## Translation method
+</details>
 
-DGT is a fresh English translation created directly from the original-language text with AI assistance. It aims to preserve wording, structure, repetition, and theological vocabulary while remaining readable English. Difficult or textually significant readings should be checked against modern critical editions and manuscript evidence rather than silently normalized.
+## Where we're going
 
-The embedded Greek text is the **SBL Greek New Testament (SBLGNT)**, a modern critically edited Greek New Testament. SBLGNT is © 2010 Society of Biblical Literature and Logos Bible Software and is licensed under **CC BY 4.0**.
+1. Complete the companion Old Testament's independent Hebrew/Aramaic MT and Greek LXX translations.
+2. Expand and refine recorded audio, including pronunciation review and offline availability.
+3. Maintain the reviewed NT corpus and improve study features without silently changing its text or alignment.
+4. Explore established NT–OT quotations and computationally discovered Greek parallels as future research.
 
-For word-level alignment and lexical metadata, DGTBible also uses a pinned authoring snapshot derived from **STEPBible TAGNT**, likewise under **CC BY 4.0**. The snapshot is stored locally in this repository, so the app does not depend on STEPBible being online. See [source notices](NOTICE.md) for exact revisions, attribution, and license links.
+The long-term goal is a unified, freely accessible original-language study Bible that does not depend on runtime AI. See the [development roadmap](ROADMAP.md) and [OT research roadmap](https://github.com/darethehair/DGTBible-OT/blob/main/ROADMAP.md).
 
-DGT translation and notes are separate original project content.
+## Sources, scope and licensing
 
-## Old Testament companion
+The embedded Greek text is **SBLGNT**, © 2010 Society of Biblical Literature and Logos Bible Software, licensed under CC BY 4.0. The pinned STEPBible TAGNT authoring snapshot also retains CC BY 4.0 attribution. See [source notices](NOTICE.md) for exact revisions, credits and separate manuscript terms.
 
-[DGTBible-OT](https://github.com/darethehair/DGTBible-OT) has a separate [experimental reader](https://darethehair.github.io/DGTBible-OT/) for Hebrew MT and Greek LXX, with Biblical Aramaic support. Its ongoing translation is not part of the reviewed NT baseline.
+Original DGTBible code is [MIT licensed](LICENSE); original DGT English, notes and project documentation are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (credit DGTBible contributors and link to the project). Third-party materials and hosted audio retain their separate terms.
 
-## Status
+<details>
+<summary><strong>Technical documentation and validation</strong></summary>
 
-The complete New Testament is available as a reading and study edition. The [reviewed baseline](baseline/README.md) documents the release and chapter review evidence.
+| Document | Purpose |
+|---|---|
+| [Reviewed baseline](baseline/README.md) | Protected release, downloads, checksums and revision procedure |
+| [Agent instructions](AGENTS.md) | Baseline safeguards and approved correction workflow |
+| [Source notices](NOTICE.md) | Attribution and third-party licenses |
+| [Manuscript engine](manuscript-engine/README.md) | Physical-line indexes, geometry and source rights |
+| [Chronology methodology](chronology/README.md) | Historical ordering and disputed placements |
+| [Narrator package format](docs/narrator-package-v1.md) | Personal narrator compatibility and validation |
+| [Roadmap](ROADMAP.md) | Future development |
 
-DGT is an independently produced study translation with AI assistance. It has no formal peer review as a critical edition.
-
-## Licensing
-
-- **Original DGTBible app code** is available under the [MIT License](LICENSE).
-- **Original DGT English translation, notes, and project documentation** are available under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0). Credit **DGTBible contributors** and link to this project when reusing them. The narrator ZIP specification carries the same license.
-- **Third-party material** retains its own terms. See [source notices](NOTICE.md) for SBLGNT, STEPBible TAGNT, and zip.js.
-- **Hosted audio recordings** have separate terms in the [DGTBible-Audio repository](https://github.com/darethehair/DGTBible-Audio#licensing).
+For a local static copy, run `python3 -m http.server 8000` from the app directory and open [localhost:8000](http://localhost:8000/). The reviewed baseline guide explains how to download and verify the release archives.
 
 ## Data validation
 
@@ -95,3 +174,14 @@ The [read-only editorial wording scan](.github/workflows/nt-editorial-scan.yml) 
 Generated DGT alignments publish only high-confidence lexical links. Deployment also applies reviewed alignment overrides and runs a corpus-wide critical lexical-sanity gate that checks for uniquely plausible missing or wrong lexical links. Ambiguous helper words or uncertain mappings are deliberately left unlinked rather than guessed. John 4–10 was generated and audited as a 366-verse calibration batch. John 11–21 was then generated as a 400-verse completion batch at 86.6% high-confidence DGT token coverage, with 1,242 deliberately unlinked tokens and zero high-risk mappings. Source-variant exceptions are handled explicitly rather than by silent positional fallback.
 
 Development planning is tracked in [ROADMAP.md](ROADMAP.md).
+
+</details>
+
+## Related projects
+
+| Project | Purpose |
+|---|---|
+| [DGTBible-OT](https://github.com/darethehair/DGTBible-OT) | Hebrew/Aramaic Masoretic Text and Greek Septuagint study Bible, with ongoing translation |
+| [DGTBible-Audio](https://github.com/darethehair/DGTBible-Audio) | Narration and personal narrator packages |
+
+Created by Darethehair with assistance from ChatGPT.
