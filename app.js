@@ -1,4 +1,4 @@
-const APP_VERSION='v0.134';
+const APP_VERSION='v0.135';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -58,7 +58,7 @@ const placesDialog=document.createElement('dialog');
 placesDialog.id='placesDialog';
 placesDialog.setAttribute('aria-label','Biblical Places Index');
 placesDialog.style.cssText='width:min(94vw,48rem);max-height:85vh;overflow:auto;color:inherit;background:var(--panel,Canvas);border:1px solid #888;border-radius:.6rem;padding:1rem';
-placesDialog.innerHTML='<div class="verse-head"><strong>Biblical Places Index</strong><button type="button" id="placesClose">Close</button></div><p>Source associations are provisional unless explicitly Greek-reviewed. Map identifications may be uncertain.</p><label>Search <input id="placesSearch" type="search" placeholder="Place name or type"></label> <label>Scope <select id="placesScope"><option value="all">Entire NT</option><option value="book">Current book</option><option value="chapter">Current chapter</option><option value="verse">Current verse</option></select></label><p id="placesCount" role="status"></p><div id="placesResults"></div>';
+placesDialog.innerHTML='<div class="verse-head"><strong>Biblical Places Index</strong><button type="button" id="placesClose">Close</button></div><p>References distinguish individual Greek review, automated Greek cross-checking, and pending verification. Map identifications may be uncertain.</p><label>Search <input id="placesSearch" type="search" placeholder="Place name or type"></label> <label>Scope <select id="placesScope"><option value="all">Entire NT</option><option value="book">Current book</option><option value="chapter">Current chapter</option><option value="verse">Current verse</option></select></label><p id="placesCount" role="status"></p><div id="placesResults"></div>';
 document.body.append(placesDialog);
 const placesButton=document.createElement('button');
 placesButton.type='button';placesButton.id='openPlaces';placesButton.className='ghost audio-launch';placesButton.textContent='Places';
@@ -81,10 +81,10 @@ function renderPlaces(){
   const refs=[...(byPlace.get(id)||new Map()).entries()].sort((a,b)=>{const x=a[0].split('.'),y=b[0].split('.');return (order.get(x[0])??999)-(order.get(y[0])??999)||(+x[1]-+y[1])||(+x[2]-+y[2])});
   const detail=document.createElement('details');detail.style.cssText='padding:.5rem 0;border-bottom:1px solid #8885';
   const summary=document.createElement('summary');summary.textContent=p.name+(p.greek?' · '+p.greek:'')+' ('+refs.length+' references)';detail.append(summary);
-  const info=document.createElement('p');info.textContent=[p.type,refs.filter(x=>x[1].reviewStatus==='greek-reviewed').length+' Greek-reviewed',p.candidates?.length?'':'No mapped coordinates'].filter(Boolean).join(' · ');detail.append(info);
+  const reviewed=refs.filter(x=>x[1].reviewStatus==='greek-reviewed').length,checked=refs.filter(x=>x[1].reviewStatus==='greek-cross-checked').length;const info=document.createElement('p');info.textContent=[p.type,reviewed+checked?reviewed+' individually reviewed · '+checked+' automatically cross-checked':refs.length?'Verification pending':'No associated verses',p.candidates?.length?'':'No mapped coordinates'].filter(Boolean).join(' · ');detail.append(info);
   if(p.candidates?.length){const map=document.createElement('a');map.textContent='Open map';map.href='geography/nt.html?'+new URLSearchParams({place:id,name:p.name,...(refs.length?{ref:refs[0][0]}:{}),v:APP_VERSION});map.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();placesDialog.close();geoFrame.src=map.getAttribute('href')+'&embed=1';geoDialog.showModal()};detail.append(map)}
   const list=document.createElement('p');
-  for(const [ref,link] of refs){const [slug,ch,v]=ref.split('.');const a=document.createElement('a');a.href='#'+ref;a.textContent=(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;a.title=link.reviewStatus==='greek-reviewed'?'Greek-reviewed':'Provisional association';a.style.cssText='display:inline-block;margin:.25rem .65rem .25rem 0';a.onclick=async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();placesDialog.close();setMode('study');if(slug===state.slug)await show(+ch,+v,true,false);else await selectBook(slug,+ch,+v,true)};list.append(a)}
+  for(const [ref,link] of refs){const [slug,ch,v]=ref.split('.');const a=document.createElement('a');a.href='#'+ref;a.textContent=(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;a.title=link.reviewStatus==='greek-reviewed'?'Individually Greek-reviewed':link.reviewStatus==='greek-cross-checked'?'Automatically Greek cross-checked':'Verification pending';a.style.cssText='display:inline-block;margin:.25rem .65rem .25rem 0';a.onclick=async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();placesDialog.close();setMode('study');if(slug===state.slug)await show(+ch,+v,true,false);else await selectBook(slug,+ch,+v,true)};list.append(a)}
   detail.append(list);out.append(detail)
  }
 }
