@@ -41,10 +41,12 @@ def review(index,records):
     excluded=[]
     for d in decisions:
         ref=d["ref"]; place=d["place"]
-        matches=[l for l in index["verseLinks"].get(ref,[]) if re.sub(r"\s+\d+$","",index["places"][l["id"]]["name"]).casefold()==place.casefold()]
+        def matches_place(name):
+            return name.casefold()==place.casefold() or re.sub(r"\s+\d+$","",name).casefold()==place.casefold()
+        matches=[l for l in index["verseLinks"].get(ref,[]) if matches_place(index["places"][l["id"]]["name"])]
         if d["decision"]=="add":
             if matches:raise ValueError(f"Addition already exists: {ref} {place}")
-            ids=[pid for pid,p in index["places"].items() if re.sub(r"\s+\d+$","",p["name"]).casefold()==place.casefold()]
+            ids=[pid for pid,p in index["places"].items() if matches_place(p["name"])]
             if len(ids)!=1:raise ValueError(f"Addition cannot resolve place: {place}")
             pid=ids[0]
             link={"id":pid,"reviewAdded":True}
@@ -62,8 +64,23 @@ def review(index,records):
         elif d["decision"] in ("accept","add"):
             v=all_verses[ref][0]
             greek=v["alignment"]["greek"]
-            positions=[i for i,t in enumerate(greek) if norm(t["text"])==norm(d["greek"])]
-            if len(positions)!=d.get("occurrences",1) or audit.words(v["greek"]).count(norm(d["greek"]))!=d.get("occurrences",1):
+            # Compound names must match a complete contiguous Greek phrase,
+            # not a single common constituent such as "city" or "sea".
+            phrase=audit.words(d["greek"])
+            tokens=[audit.words(t["text"]) for t in greek]
+            positions=[]; occurrence_count=0
+            for i in range(len(tokens)):
+                joined=[]
+                for j in range(i,len(tokens)):
+                    joined.extend(tokens[j])
+                    if joined==phrase:
+                        positions.extend(range(i,j+1))
+                        occurrence_count+=1
+                        break
+                    if len(joined)>=len(phrase) or joined!=phrase[:len(joined)]:break
+            full=audit.words(v["greek"])
+            source_count=sum(full[i:i+len(phrase)]==phrase for i in range(len(full)-len(phrase)+1))
+            if not phrase or occurrence_count!=d.get("occurrences",1) or source_count!=d.get("occurrences",1):
                 raise ValueError(f"Greek review evidence mismatch: {ref} {place}")
             row["status"]="greek-reviewed"
             row["reviewedGreekTokenIndices"]=positions
@@ -91,7 +108,7 @@ def review(index,records):
         if len(tags)!=len(greek) or not all(norm(a["original"]) and norm(a["original"])==norm(b["text"]) for a,b in zip(tags,greek)):continue
         for i in row["reviewedGreekTokenIndices"]:
             t=tags[i]
-            if not t.get("synthetic") and str(t.get("morph","")).endswith("-L") and t.get("strongs"):
+            if len(audit.words(row["decision"]["greek"]))==1 and not t.get("synthetic") and str(t.get("morph","")).endswith("-L") and t.get("strongs"):
                 reviewed_codes[t["strongs"]].add(row["placeId"])
     for row in rows.values():
         if row["status"]!="name-match-candidate":continue
