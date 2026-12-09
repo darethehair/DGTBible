@@ -141,6 +141,33 @@ const base='http://127.0.0.1:8765/';
   assert.deepEqual(tileErrors,[]);
   await tile.close();
   console.log('Detailed terrain, modern tiles, zoom, dragging, network fallback and mobile layout browser tests passed.');
+  // Simulate a provider failure isolated to one tile zoom level.
+  // The next coarser detailed level should render, not the z6 relief mosaic.
+  const zoomFallback=await browser.newPage({viewport:{width:1200,height:900},serviceWorkers:'block'});
+  let blockedZoom=null,permitAll=false,failedTiles=0;
+  const zoomErrors=[];zoomFallback.on('pageerror',e=>zoomErrors.push(e.message));
+  await zoomFallback.route('https://s3.amazonaws.com/**',async r=>{
+    const match=/terrarium\/(\d+)\//.exec(r.request().url());
+    if(!match)return r.abort();
+    const z=Number(match[1]);if(blockedZoom===null)blockedZoom=z;
+    if(!permitAll&&z===blockedZoom){failedTiles++;return r.abort()}
+    await r.fulfill({status:200,contentType:'image/png',headers:{'access-control-allow-origin':'*'},body:Buffer.from(terrainPng,'base64')});
+  });
+  await zoomFallback.goto(base+'geography/nt.html');
+  await zoomFallback.waitForFunction(()=>document.querySelector('#terrain')?.textContent.includes('nearby zoom fallback'),{},{timeout:30000});
+  const fallbackLevel=Number(await zoomFallback.locator('#tileLayer').getAttribute('data-zoom'));
+  assert(failedTiles>0,'Must exercise failed tile requests');
+  assert.equal(fallbackLevel,blockedZoom-1,'Adjacent detailed level must replace the missing zoom');
+  assert(await zoomFallback.locator('#tileLayer image').count()>0);
+  permitAll=true;
+  await zoomFallback.getByRole('button',{name:'Region',exact:true}).click();
+  await zoomFallback.waitForFunction(()=>{const d=document.querySelector('#tileLayer').dataset;return d.zoom&&d.zoom===d.requestedZoom},{},{timeout:30000});
+  await zoomFallback.getByRole('button',{name:'Locate',exact:true}).click();
+  await zoomFallback.waitForFunction(()=>{const d=document.querySelector('#tileLayer').dataset;return d.zoom&&d.zoom===d.requestedZoom},{},{timeout:30000});
+  assert.equal(Number(await zoomFallback.locator('#tileLayer').getAttribute('data-zoom')),blockedZoom);
+  assert.deepEqual(zoomErrors,[]);
+  await zoomFallback.close();
+  console.log('Terrain zoom fallback passed: one unavailable zoom uses its adjacent detailed level and recovers when available.');
   // Routes reuse the reviewed atlas index and keep every stop in narrative order.
   const routePage=await browser.newPage({serviceWorkers:'block'});
   await routePage.route('https://s3.amazonaws.com/**',r=>r.abort());
