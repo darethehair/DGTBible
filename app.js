@@ -1,4 +1,4 @@
-const APP_VERSION='v0.138';
+const APP_VERSION='v0.139';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -235,6 +235,14 @@ function highlightWithin(container,ids,sourceIsPhrase=false){
 }
 function variantMarker(v){return textualVariantMarker(state.slug,state.chapter,v)}
 function refText(v=state.verse){return `${state.book} ${state.chapter}:${v}`}
+function refreshTimeline(chapter=false){
+ const heading=$(chapter?'chapterHeading':'reference');if(!heading)return;
+ const id=chapter?'chapterTimelineLink':'studyTimelineLink';let link=$(id);
+ if(!link){link=document.createElement('a');link.id=id;link.className='geography-link';link.textContent='Timeline';link.style.marginInlineStart='.5rem';heading.after(link)}
+ link.hidden=localStorage.getItem('dgt-timeline')!=='on';
+ link.href='timeline/index.html?'+new URLSearchParams({ref:[state.slug,state.chapter,...(chapter?[]:[state.verse])].join('.')});
+}
+const timelineSetting=document.createElement('label');timelineSetting.style.display='block';const timelineToggle=document.createElement('input');timelineToggle.type='checkbox';timelineToggle.checked=localStorage.getItem('dgt-timeline')==='on';timelineSetting.append(timelineToggle,' Show historical timeline (pilot)');$('appearancePanel').append(timelineSetting);timelineToggle.onchange=()=>{localStorage.setItem('dgt-timeline',timelineToggle.checked?'on':'off');if(state.data){if(state.mode==='study')refreshTimeline();if(state.mode==='chapter')refreshTimeline(true)}};
 function renderStudy(){
  queueMicrotask(()=>window.refreshDgtGrammar?.());
  closeTextualVariantNote();
@@ -244,6 +252,7 @@ function renderStudy(){
  const ai=$('alignmentNotice');ai.hidden=!!verse.alignment;ai.textContent=verse.alignment?'':'Word alignment for this verse has not yet been manually curated.';
  const ci=availableChapters.indexOf(state.chapter),first=state.data.verses[0].v,last=state.data.verses.at(-1).v;$('prevVerse').disabled=ci===0&&state.verse===first;$('nextVerse').disabled=ci===availableChapters.length-1&&state.verse===last;$('studyPosition').textContent=refText();
  refreshGeography();
+ refreshTimeline();
  void refreshStudyManuscript();
 }
 function goToChapterVerse(v){
@@ -267,7 +276,7 @@ function renderCompact(){
 function renderChapter(){
  queueMicrotask(()=>window.refreshDgtGrammar?.());
  closeTextualVariantNote();
- if(!state.data)return;$('chapterHeading').textContent=`${state.book} ${state.chapter}`;updateChapterNav();
+ if(!state.data)return;$('chapterHeading').textContent=`${state.book} ${state.chapter}`;updateChapterNav();refreshTimeline(true);
  $('chapterReading').innerHTML=state.data.verses.map(v=>`<article class="chapter-verse" id="v${v.v}"><button class="verse-number" title="Study ${esc(refText(v.v))}" data-study="${v.v}">${v.v}</button>${variantMarker(v.v)}${layers.greek?`<div class="cv-greek">${alignedHtml('greek',v,v.greek)}</div>`:''}${layers.translit?`<div class="cv-translit">${alignedHtml('translit',v,transliterateGreek(v.greek))}</div>`:''}${layers.literal?`<div class="cv-literal">${alignedHtml('literal',v,v.literal)}</div>`:''}${layers.dgt?`<div class="cv-dgt">${alignedHtml('dgt',v,v.dgt)}</div>`:''}${layers.notes&&v.notes?.length?`<div class="cv-notes">${v.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</div>`:''}</article>`).join('');
  document.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>{state.verse=+b.dataset.study;setMode('study');show(state.chapter,state.verse)});
  document.querySelectorAll('.chapter-verse').forEach(article=>{
