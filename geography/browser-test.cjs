@@ -162,7 +162,7 @@ const base='http://127.0.0.1:8765/';
   permitAll=true;
   await zoomFallback.getByRole('button',{name:'Region',exact:true}).click();
   await zoomFallback.waitForFunction(()=>{const d=document.querySelector('#tileLayer').dataset;return d.zoom&&d.zoom===d.requestedZoom},{},{timeout:30000});
-  await zoomFallback.getByRole('button',{name:'Locate',exact:true}).click();
+  await zoomFallback.locator('#locate').click();
   await zoomFallback.waitForFunction(()=>{const d=document.querySelector('#tileLayer').dataset;return d.zoom&&d.zoom===d.requestedZoom},{},{timeout:30000});
   assert.equal(Number(await zoomFallback.locator('#tileLayer').getAttribute('data-zoom')),blockedZoom);
   assert.deepEqual(zoomErrors,[]);
