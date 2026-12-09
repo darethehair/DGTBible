@@ -38,6 +38,36 @@ def review(index,records):
     rows={(r["ref"],r["placeId"]):r for r in report["associations"]}
     all_verses={ref:(v,tags) for ref,v,tags in corpus()}
     decisions=read(ROOT/"geography/review-decisions.json")["decisions"]
+    # Supplement the pinned source with explicitly named historical regions
+    # absent from its NT verse links. Coordinates are rounded illustrative
+    # regional reference points, never ancient boundaries or exact sites.
+    # Joshua 15; 19:10-16,32-39; Isaiah 9:1; Matthew 2:6,20-21; 4:13-15.
+    # Geographical context: NABRE Joshua 19:10-16 annotation (southern
+    # Galilee around Nazareth); Naphtali includes Hazor and Kedesh.
+    historical_regions={
+        "region-judah":("Land of Judah",[35.15,31.65], "Judah hill country; representative point, not a boundary"),
+        "region-israel":("Land of Israel",[35.2,32.05], "Historical land of Israel; broad representative point, not modern borders"),
+        "region-zebulun":("Zebulun territory",[35.3,32.7], "Southern Galilee; approximate tribal territory reference"),
+        "region-naphtali":("Naphtali territory",[35.5,32.95], "Upper Galilee; approximate tribal territory reference"),
+    }
+    for pid,(name,xy,label) in historical_regions.items():
+        if pid in index["places"]:raise ValueError(f"Duplicate supplemental region {pid}")
+        index["places"][pid]={"name":name,"type":"region","urlSlug":None,
+            "candidates":[{"id":"0.0","coordinates":xy,"label":label,
+                "coordinateType":"approximate regional reference point","score":None,"type":"region"}],
+            "special":[],"source":"DGTBible historical region supplement; Joshua 15,19 and Matthew"}
+    for ref,place,greek in [
+        ("matthew.2.6","Land of Judah","γῆ Ἰούδα"),
+        ("matthew.2.20","Land of Israel","γῆν Ἰσραήλ"),
+        ("matthew.2.21","Land of Israel","γῆν Ἰσραήλ"),
+        ("matthew.10.23","Land of Israel","πόλεις τοῦ Ἰσραὴλ"),
+        ("matthew.4.13","Zebulun territory","Ζαβουλὼν"),
+        ("matthew.4.13","Naphtali territory","Νεφθαλίμ"),
+        ("matthew.4.15","Zebulun territory","Γῆ Ζαβουλὼν"),
+        ("matthew.4.15","Naphtali territory","γῆ Νεφθαλίμ"),
+    ]:
+        decisions.append({"ref":ref,"place":place,"greek":greek,"decision":"add",
+            "reason":"Explicit historical territorial reference; approximate regional marker, not modern political boundaries."})
     excluded=[]
     for d in decisions:
         ref=d["ref"]; place=d["place"]
@@ -226,6 +256,14 @@ def review(index,records):
             reason="Symbolic or geographically uncertain Babylon; no terrestrial identification is asserted."
         elif ref=="revelation.20.8" and code in {"G1136","G3098"}:
             reason="Gog and Magog designate nations in this passage, not named terrestrial locations."
+        elif ref=="matthew.2.6" and code=="G2448":
+            reason="Second Judah occurrence denotes its rulers, not an additional territorial occurrence."
+        elif code=="G4622" and ref in {"matthew.21.5","john.12.15"}:
+            reason="Daughter of Zion is a poetic address to its inhabitants, not a separate terrestrial location."
+        elif ref=="acts.3.2" and code=="G5611":
+            reason="Beautiful Gate is a temple structure, not a separate regional atlas site."
+        elif ref in {"hebrews.9.2","hebrews.9.3"} and code in {"G0039G","G0039H"}:
+            reason="Tabernacle interiors, not terrestrial place names."
         elif code=="G2474" and ref in {"acts.1.6","acts.2.36"}:
             reason="Israel denotes the people or kingdom, not an explicit territorial place name in this context."
         if reason:
@@ -256,9 +294,13 @@ def review(index,records):
                 link["greekTokenIndices"]=row["reviewedGreekTokenIndices"]
             elif row["status"]=="greek-cross-checked":
                 link["greekTokenIndices"]=row["crossCheckedGreekTokenIndices"]
+    index["stats"]["places"]=len(index["places"])
+    index["stats"]["mappedPlaces"]=sum(bool(p["candidates"]) for p in index["places"].values())
+    index["stats"]["unmappedPlaces"]=index["stats"]["places"]-index["stats"]["mappedPlaces"]
     index["stats"]["verses"]=len(index["verseLinks"])
     index["stats"]["associations"]=sum(map(len,index["verseLinks"].values()))
-    index["status"]="Greek-reviewed links distinguished from provisional source candidates; review ongoing"
+    unresolved=sum(row["status"] in ("name-match-candidate","review-required") for row in rows.values())
+    index["status"]="Forward and TAGNT reverse review queues resolved; geographical identifications remain approximate where indicated" if not unresolved and not report["reverseStats"]["reverseCandidates"] else "Greek-reviewed links distinguished from provisional source candidates; review ongoing"
     assert not any(index["places"][l["id"]]["name"]=="Rome" for l in index["verseLinks"].get("acts.19.40",[]))
     return report
 
