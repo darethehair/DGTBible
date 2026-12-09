@@ -55,7 +55,10 @@ if(context){
 const localLand=el('rect',{x:0,y:0,width:b.w,height:b.h,fill:'#e7e4cf'});
 const relief=el('image',{x:0,y:0,width:b.w,height:b.h,preserveAspectRatio:'none'});
 el('path',{d:path(data.lake.coordinates),fill:'#9fc3c6',stroke:'#6a999e','stroke-width':1.3,'fill-rule':'evenodd','vector-effect':'non-scaling-stroke'});
-const tileLayer=el('g',{'pointer-events':'none'}),labels=el('g'),markers=el('g'),ornaments=el('g');
+const tileLayer=el('g',{'pointer-events':'none'}),waterOverlay=el('g',{'pointer-events':'none'}),labels=el('g'),markers=el('g'),ornaments=el('g');
+if(context)for(const rings of context.lakes)el('path',{d:path(rings),fill:'#9fc3c6','fill-rule':'evenodd'},waterOverlay);
+el('path',{d:path(data.lake.coordinates),fill:'#9fc3c6',stroke:'#6a999e','stroke-width':1.3,'fill-rule':'evenodd','vector-effect':'non-scaling-stroke'},waterOverlay);
+waterOverlay.style.display='none';
 const styleSelect=document.createElement('select');styleSelect.id='mapStyle';styleSelect.setAttribute('aria-label','Map style');
 for(const [value,label] of [['terrain','Terrain'],['modern','Modern map']]){const o=document.createElement('option');o.value=value;o.textContent=label;styleSelect.append(o)}
 $('plus').before(styleSelect);
@@ -73,16 +76,16 @@ async function shadeTile(z,x,y){
  const im=ctx.getImageData(0,0,256,256),a=im.data,h=new Float32Array(65536);
  for(let i=0;i<h.length;i++)h[i]=elevation(a[i*4],a[i*4+1],a[i*4+2]);
  const factor=2**(Z-z),meters=kmPerPixel(latitudeAt((y+.5)*256*factor))*1000*factor;
- for(let j=0;j<256;j++)for(let i=0;i<256;i++){const k=j*256+i,v=h[k],dx=(h[j*256+Math.min(255,i+1)]-h[j*256+Math.max(0,i-1)])/(2*meters),dy=(h[Math.min(255,j+1)*256+i]-h[Math.max(0,j-1)*256+i])/(2*meters),light=(.55*dx+.55*dy+.78)/Math.hypot(1,dx*1.7,dy*1.7),shade=Math.max(.62,Math.min(1.25,1+(light-.78)*.8)),f=Math.max(0,Math.min(1,v/1800)),rgb=v<0?[159,195,198]:[215-10*f,220-36*f,183-20*f];for(let n=0;n<3;n++)a[k*4+n]=rgb[n]*shade;a[k*4+3]=255}
+ for(let j=0;j<256;j++)for(let i=0;i<256;i++){const k=j*256+i,v=h[k],dx=(h[j*256+Math.min(255,i+1)]-h[j*256+Math.max(0,i-1)])/(2*meters),dy=(h[Math.min(255,j+1)*256+i]-h[Math.max(0,j-1)*256+i])/(2*meters),light=(.55*dx+.55*dy+.78)/Math.hypot(1,dx*1.7,dy*1.7),shade=Math.max(.62,Math.min(1.25,1+(light-.78)*.8)),f=Math.max(0,Math.min(1,v/1800)),rgb=[215-10*f,220-36*f,183-20*f];for(let n=0;n<3;n++)a[k*4+n]=rgb[n]*shade;a[k*4+3]=255}
  ctx.putImageData(im,0,0);const result=c.toDataURL();tileCache.set(key,result);if(tileCache.size>100)tileCache.delete(tileCache.keys().next().value);return result;
 }
 function scheduleTiles(){
- clearTimeout(tileTimer);tileTimer=setTimeout(updateTiles,180);
+ ++tileGeneration;clearTimeout(tileTimer);tileTimer=setTimeout(updateTiles,180);
 }
 async function updateTiles(){
  const generation=++tileGeneration,style=mapStyle,r=svg.getBoundingClientRect();
  const z=Math.max(3,Math.min(style==='terrain'?13:17,Math.ceil(Z+Math.log2(Math.max(256,r.width)/view.w))));
- if(style==='terrain'&&z<=7){tileLayer.replaceChildren();activeTileKey='';tileReady=false;terrainStatus();return}
+ if(style==='terrain'&&z<=7){tileLayer.replaceChildren();waterOverlay.style.display='none';activeTileKey='';tileReady=false;terrainStatus();return}
  const factor=2**(Z-z),size=256*factor,world=2**z;
  const x0=Math.max(0,Math.floor((view.x+b.x)/size)),x1=Math.min(world-1,Math.floor((view.x+b.x+view.w)/size)),y0=Math.max(0,Math.floor((view.y+b.y)/size)),y1=Math.min(world-1,Math.floor((view.y+b.y+view.h)/size));
  const key=[style,z,x0,x1,y0,y1].join('/');
@@ -92,11 +95,11 @@ async function updateTiles(){
  try{
   const results=await Promise.all(jobs.map(async ({x,y})=>{const href=style==='terrain'?await shadeTile(z,x,y):'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';if(style==='modern')await loadImage(href,false);return {x,y,href}}));
   if(generation!==tileGeneration||style!==mapStyle)return;
-  tileLayer.replaceChildren();for(const {x,y,href} of results)el('image',{x:x*size-b.x,y:y*size-b.y,width:size,height:size,href,preserveAspectRatio:'none'},tileLayer);
+  tileLayer.replaceChildren();if(style==='terrain'&&wideContext)tileLayer.setAttribute('clip-path','url(#terrainLand)');else tileLayer.removeAttribute('clip-path');waterOverlay.style.display=style==='terrain'?'':'none';for(const {x,y,href} of results)el('image',{x:x*size-b.x,y:y*size-b.y,width:size,height:size,href,preserveAspectRatio:'none'},tileLayer);
   activeTileKey=key;tileReady=true;terrainStatus();
- }catch{if(generation===tileGeneration){tileLayer.replaceChildren();activeTileKey='';tileReady=false;terrainStatus()}}
+ }catch{if(generation===tileGeneration){tileLayer.replaceChildren();waterOverlay.style.display='none';activeTileKey='';tileReady=false;terrainStatus()}}
 }
-styleSelect.onchange=()=>{mapStyle=styleSelect.value;tileGeneration++;tileLayer.replaceChildren();activeTileKey='';tileReady=false;apply()};
+styleSelect.onchange=()=>{mapStyle=styleSelect.value;tileGeneration++;tileLayer.replaceChildren();waterOverlay.style.display='none';activeTileKey='';tileReady=false;apply()};
 window.addEventListener('resize',scheduleTiles);window.addEventListener('online',scheduleTiles);
 function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=localScale&&(!wideReliefLoaded||localReliefLoaded)?'':'none';relief.style.display=localScale&&localReliefLoaded?'':'none';terrainStatus();$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local · regional relief'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw();scheduleTiles()}
 function draw(){labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();const s=view.w/b.w;
@@ -162,7 +165,8 @@ function renderDetails(){renderList();
  for(const [j,c] of p.candidates.entries()){const row=dom('div','',d,'candidate'),left=dom('div','',row);dom('strong',c.label,left);dom('div',c.confidence+(adapted.full?' · '+(c.coordinateType||'coordinate type unspecified'): ' confidence'),left,'note');const q=dom('button',j===active?'Selected':'Locate',row);q.onclick=()=>select(selected,j,true)}
  if(p.refs.length){dom('div',adapted.full?'Source-associated NT verses':'Selected NT references',d,'eyebrow');for(const ref of p.refs){const m=ref.match(/^(\w+) (\d+):(\d+)$/),key=isValidRef(ref)?ref:m?m[1].toLowerCase()+'.'+m[2]+'.'+m[3]:'';const a=dom('a',isValidRef(ref)?refLabel(ref):ref,d,'ref');a.href=key?'../#'+key:'../';if(embedded){a.target='_blank';a.rel='noopener'}a.title='Open verse in the Bible reader'}}
  else dom('p','Context marker; no direct verse association.',d,'note');
- const a=dom('a','OpenBible.info identification details ↗',d,'small');a.href='https://www.openbible.info/geo/ancient/'+p.id;if(embedded){a.target='_blank';a.rel='noopener'}
+ if(p.id.startsWith('region-'))dom('p','DGTBible historical region supplement. Approximate illustrative marker, not a surveyed boundary. See Joshua 15 and 19; Matthew 2 and 4.',d,'note');
+ else {const a=dom('a','OpenBible.info identification details ↗',d,'small');a.href='https://www.openbible.info/geo/ancient/'+p.id;if(embedded){a.target='_blank';a.rel='noopener'}}
 }
 function zoom(k,fx=.5,fy=.5){const w=Math.max(b.w/4,Math.min(outer.w,view.w*k)),h=w*b.h/b.w;view=clampAtlas({x:view.x+(view.w-w)*fx,y:view.y+(view.h-h)*fy,w},b,outer);apply()}
 $('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1/.7);$('reset').onclick=()=>{focusPlace(b.w);apply()};$('regional').onclick=()=>{if(adapted.full)focusPlace(b.w*9);else view=centeredAtlas(local([35.4,31.8],b),b.w*9,b,outer);apply()};$('wide').onclick=()=>{view={...outer};apply()};$('locate').onclick=()=>{focusPlace(isGalilee(selectedPoint())?b.w:b.w*7);apply()};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('panel').requestFullscreen()}catch{ $('terrain').textContent='Full-screen display not supported.' }};
