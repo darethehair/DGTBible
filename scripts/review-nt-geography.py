@@ -207,8 +207,31 @@ def review(index,records):
         "john.1.31","john.1.49","john.3.10","john.12.13","acts.4.10","acts.4.27","acts.5.21","acts.5.31","acts.7.23","acts.7.37","acts.7.42","acts.9.15","acts.10.36","acts.13.17","acts.13.23","acts.13.24","acts.28.20",
         "romans.9.6","romans.9.27","romans.9.31","romans.10.19","romans.10.21","romans.11.2","romans.11.7","romans.11.25","1corinthians.10.18","2corinthians.3.7","2corinthians.3.13","galatians.6.16","ephesians.2.12","philippians.3.5","hebrews.8.8","hebrews.8.10","hebrews.11.22","revelation.2.14","revelation.7.4","revelation.21.12"
     }
+    # Independently resolve TAGNT tokens excluded by reviewed lexical classes.
+    # A source alignment mismatch may still be resolved by a unique exact
+    # Greek token and a positive association explicitly reviewed at that token.
     for item in reverse:
         ref,code=item["ref"],item["strong"]
+        if item["status"]=="source-alignment-mismatch":
+            verse,_=all_verses[ref]
+            positions=[i for i,t in enumerate(verse["alignment"]["greek"]) if norm(t["text"])==norm(item["greek"])]
+            if len(positions)==1 and any(r["status"]=="greek-reviewed" and positions[0] in r.get("reviewedGreekTokenIndices",[]) for r in by_ref[ref]):
+                item["resolution"]="explicit-greek-review"
+                item["reason"]="Unique normalized Greek token independently verified despite positional TAGNT difference."
+                continue
+        reason=None
+        if code in {"G2415","G5018","G1190","G1153"}:
+            reason="Demonym denotes residents or origin, not a direct named place."
+        elif code=="G0897" and (ref=="1peter.5.13" or ref.startswith("revelation.")):
+            reason="Symbolic or geographically uncertain Babylon; no terrestrial identification is asserted."
+        elif ref=="revelation.20.8" and code in {"G1136","G3098"}:
+            reason="Gog and Magog designate nations in this passage, not named terrestrial locations."
+        elif code=="G2474" and ref in {"acts.1.6","acts.2.36"}:
+            reason="Israel denotes the people or kingdom, not an explicit territorial place name in this context."
+        if reason:
+            item["resolution"]="not-terrestrial-place"
+            item["reason"]=reason
+            continue
         reason=None
         if code=="G0086":reason="Hades is not a terrestrial mapped location."
         elif code=="G2474" and ref in nonmap_refs:reason="Israel denotes a people, not a named territory in this context."
@@ -219,7 +242,7 @@ def review(index,records):
             item["resolution"]="not-terrestrial-place"
             item["reason"]=reason
     report["reverse"]=reverse
-    report["reverseStats"]={**coverage,"distinctLocationCodes":len(tags_count),"reverseCandidates":sum("resolution" not in item for item in reverse),"classifiedNonmap":sum(item.get("resolution")=="not-terrestrial-place" for item in reverse)}
+    report["reverseStats"]={**coverage,"distinctLocationCodes":len(tags_count),"reverseCandidates":sum("resolution" not in item for item in reverse),"classifiedNonmap":sum(item.get("resolution")=="not-terrestrial-place" for item in reverse),"resolvedByExplicitGreekReview":sum(item.get("resolution")=="explicit-greek-review" for item in reverse)}
     report["stats"]=dict(Counter(row["status"] for row in rows.values()))
     index["sourceStats"]=dict(index["stats"])
     for ref,pid in excluded:
