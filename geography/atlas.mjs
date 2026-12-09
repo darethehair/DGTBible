@@ -98,6 +98,8 @@ async function updateTiles(){
  const x0=Math.max(0,Math.floor((view.x+b.x)/size)),x1=Math.min(world-1,Math.floor((view.x+b.x+view.w)/size)),y0=Math.max(0,Math.floor((view.y+b.y)/size)),y1=Math.min(world-1,Math.floor((view.y+b.y+view.h)/size));
  const key=[style,z,x0,x1,y0,y1].join('/');
  if(key===activeTileKey&&tileReady)return;
+ // Do not show partial coverage from an earlier scale or location.
+ tileLayer.replaceChildren();activeTileKey='';tileReady=false;waterOverlay.style.display='';terrainStatus();
  if((x1-x0+1)*(y1-y0+1)>48)return;
  const jobs=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)jobs.push({x,y});
  try{
@@ -109,7 +111,7 @@ async function updateTiles(){
 }
 styleSelect.onchange=()=>{mapStyle=styleSelect.value;tileGeneration++;tileLayer.replaceChildren();waterOverlay.style.display='';activeTileKey='';tileReady=false;apply()};
 window.addEventListener('resize',scheduleTiles);window.addEventListener('online',scheduleTiles);
-function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=localScale&&(!wideReliefLoaded||localReliefLoaded)?'':'none';relief.style.display=localScale&&localReliefLoaded?'':'none';terrainStatus();$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local · regional relief'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw();scheduleTiles()}
+function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=!wideContext&&localScale&&(!wideReliefLoaded||localReliefLoaded)?'':'none';relief.style.display=!wideContext&&localScale&&localReliefLoaded?'':'none';terrainStatus();$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local view'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw();scheduleTiles()}
 function draw(){labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();const s=view.w/b.w;
 const zoomRatio=view.w/b.w;
 if(context&&zoomRatio>2.5){
@@ -152,10 +154,24 @@ const nx=view.x+view.w-21*s,ny=view.y+19*s;
 txt(ornaments,nx,ny,'N',{'font-size':12*s,'text-anchor':'middle',fill:'#324b43'});
 el('path',{d:'M '+nx+' '+(ny+5*s)+' l '+(-5*s)+' '+(16*s)+' '+(5*s)+' '+(-4*s)+' '+(5*s)+' '+(4*s)+' Z',fill:'#324b43'},ornaments);
 }
+// Initial scale follows the geographical feature, never its proximity to
+// the original Galilee pilot or the previously selected place.
+function preferredWidth(){
+ const p=data.places[selected],c=p?.candidates[active];
+ if(!c)return b.w;
+ const type=[p.type,c.type,c.coordinateType].filter(Boolean).join(' ').toLowerCase();
+ const radius=Number(c.radiusMeters);
+ if(/region|territor|country|province|kingdom|district|island|sea|river|road|route|representative|centroid|area/.test(type)){
+  const scale=/sea|country|kingdom|province/.test(type)?12:7;
+  return Math.max(b.w*scale,Number.isFinite(radius)?radius/1000*3/kmPerPixel(c.coordinates[1]):0);
+ }
+ if(Number.isFinite(radius)&&radius>0)return Math.max(b.w/2,radius/1000*3/kmPerPixel(c.coordinates[1]));
+ return b.w/2;
+}
 function focusPlace(width){const p=selectedPoint();if(p)view=centeredAtlas(local(p,b),width,b,outer)}
 function fitPlaces(){const pts=focusIndices().map(i=>data.places[i].candidates[0]?.coordinates).filter(Boolean).map(p=>local(p,b));if(!pts.length)return;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const w=Math.max(b.w,(x1-x0)*1.45,(y1-y0)*b.w/b.h*1.45);view=centeredAtlas([(x0+x1)/2,(y0+y1)/2],w,b,outer);apply()}
 $('fitPlaces').hidden=!(adapted.full&&adapted.focus?.size>1);$('fitPlaces').onclick=fitPlaces;
-function select(i,j=0,focus=false){selected=i;active=j;svg.dataset.placeId=data.places[i].id;svg.dataset.placeName=data.places[i].name;if(focus)focusPlace(isGalilee(selectedPoint())?Math.min(view.w,b.w):Math.max(b.w*5,Math.min(view.w,b.w*12)));renderDetails();apply()}
+function select(i,j=0,focus=false){selected=i;active=j;svg.dataset.placeId=data.places[i].id;svg.dataset.placeName=data.places[i].name;if(focus)focusPlace(preferredWidth());renderDetails();apply()}
 function dom(tag,text,parent,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
 function renderList(){
  const list=$('places');list.replaceChildren();
@@ -177,7 +193,7 @@ function renderDetails(){renderList();
  else {const a=dom('a','OpenBible.info identification details ↗',d,'small');a.href='https://www.openbible.info/geo/ancient/'+p.id;if(embedded){a.target='_blank';a.rel='noopener'}}
 }
 function zoom(k,fx=.5,fy=.5){const w=Math.max(b.w/4,Math.min(outer.w,view.w*k)),h=w*b.h/b.w;view=clampAtlas({x:view.x+(view.w-w)*fx,y:view.y+(view.h-h)*fy,w},b,outer);apply()}
-$('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1/.7);$('reset').onclick=()=>{focusPlace(b.w);apply()};$('regional').onclick=()=>{if(adapted.full)focusPlace(b.w*9);else view=centeredAtlas(local([35.4,31.8],b),b.w*9,b,outer);apply()};$('wide').onclick=()=>{view={...outer};apply()};$('locate').onclick=()=>{focusPlace(isGalilee(selectedPoint())?b.w:b.w*7);apply()};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('panel').requestFullscreen()}catch{ $('terrain').textContent='Full-screen display not supported.' }};
+$('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1/.7);$('reset').onclick=()=>{focusPlace(b.w);apply()};$('regional').onclick=()=>{if(adapted.full)focusPlace(b.w*9);else view=centeredAtlas(local([35.4,31.8],b),b.w*9,b,outer);apply()};$('wide').onclick=()=>{view={...outer};apply()};$('locate').onclick=()=>{focusPlace(preferredWidth());apply()};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('panel').requestFullscreen()}catch{ $('terrain').textContent='Full-screen display not supported.' }};
 svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoom(e.deltaY>0?1.15:1/1.15,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
 svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;moved=false;drag={x:e.clientX,y:e.clientY,v:{...view},id:e.pointerId};if(!e.target.closest('.place'))svg.setPointerCapture(e.pointerId)});
 svg.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;svg.classList.add('drag');const r=svg.getBoundingClientRect();view=clampAtlas({x:drag.v.x-dx/r.width*drag.v.w,y:drag.v.y-dy/r.height*drag.v.h,w:drag.v.w},b,outer);apply()});
@@ -194,4 +210,4 @@ async function terrain(){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,dx=(z[y*w+Math.min(w-1,x+1)]-z[y*w+Math.max(0,x-1)])/(2*meters),dy=(z[Math.min(h-1,y+1)*w+x]-z[Math.max(0,y-1)*w+x])/(2*meters),light=(.55*dx+.55*dy+.78)/Math.hypot(1,dx*1.7,dy*1.7),shade=Math.max(.68,Math.min(1.22,1+(light-.78)*.75)),rgb=color(z[i]);for(let k=0;k<3;k++)a[4*i+k]=Math.min(255,rgb[k]*shade);a[4*i+3]=255}
  ctx.putImageData(im,0,0);const crop=document.createElement('canvas');crop.width=Math.ceil(b.w);crop.height=Math.ceil(b.h);crop.getContext('2d').drawImage(c,b.x-t.x0*256,b.y-t.y0*256,b.w,b.h,0,0,crop.width,crop.height);relief.setAttribute('href',crop.toDataURL('image/png'));localReliefLoaded=true;apply();
 }
-terrain().catch(()=>{terrainStatus()});
+if(!wideContext)terrain().catch(()=>{terrainStatus()});
