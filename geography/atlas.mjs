@@ -1,3 +1,4 @@
+import {JOURNEYS,resolveJourney} from './journeys.mjs?v=139';
 import {Z,extent,local,contextExtent,clampAtlas,centeredAtlas,scaleBarKm,latitudeAt,tileRange,elevation,kmPerPixel} from './geometry.mjs';
 import {adaptIndex,validRef as isValidRef,refLabel,within,initialPlace} from './nt-atlas-data.mjs?v=131';
 const pilot=await fetch('./galilee.json').then(r=>{if(!r.ok)throw Error('Map data unavailable');return r.json()});
@@ -25,7 +26,7 @@ const selectedPoint=()=>data.places[selected]?.candidates[active]?.coordinates;
 const focusIndices=()=>data.places.map((p,i)=>i).filter(i=>!adapted.focus||adapted.focus.has(data.places[i].id));
 const groupView=params.get('all')==='1'&&adapted.full&&adapted.focus?.size>1;
 if(adapted.full){$('atlasTitle').textContent='The world of the New Testament';$('atlasIntro').textContent='Explore source-derived places in the current verse or search the entire atlas.';$('atlasFoot').textContent='Verse associations have individual Greek review, automated cross-checking, or pending verification. Regional markers are representative points, not exact sites; modern coastlines are not ancient borders. Source scores are not probabilities. Regional elevation is generalized modern relief.'}
-let showAll=!adapted.focus, search='';
+let showAll=!adapted.focus, search='',journey=null,journeyStops=[],journeyStep=0;
 const returnLink=document.getElementById('returnReader');
 if(validRef){returnLink.href='../#'+requestedRef;returnLink.textContent='Return to verse'}
 if(embedded){returnLink.hidden=true;document.body.classList.add('embedded');for(const a of document.querySelectorAll('a')){a.target='_blank';a.rel='noopener'}}
@@ -55,7 +56,7 @@ if(context){
 const localLand=el('rect',{x:0,y:0,width:b.w,height:b.h,fill:'#e7e4cf'});
 const relief=el('image',{x:0,y:0,width:b.w,height:b.h,preserveAspectRatio:'none'});
 el('path',{d:path(data.lake.coordinates),fill:'#9fc3c6',stroke:'#6a999e','stroke-width':1.3,'fill-rule':'evenodd','vector-effect':'non-scaling-stroke'});
-const tileLayer=el('g',{'pointer-events':'none'}),waterOverlay=el('g',{'pointer-events':'none'}),labels=el('g'),markers=el('g'),ornaments=el('g');
+const tileLayer=el('g',{'pointer-events':'none'}),waterOverlay=el('g',{'pointer-events':'none'}),labels=el('g'),journeyLayer=el('g',{id:'journeyLayer'}),markers=el('g'),ornaments=el('g');
 // Explicitly paint the ocean above every terrain raster. SVG image/group
 // clipping alone is not reliable across browsers and elevation is not a
 // water mask: dry land can be below sea level.
@@ -70,6 +71,16 @@ waterOverlay.style.display='';
 const styleSelect=document.createElement('select');styleSelect.id='mapStyle';styleSelect.setAttribute('aria-label','Map style');
 for(const [value,label] of [['terrain','Terrain'],['modern','Modern map']]){const o=document.createElement('option');o.value=value;o.textContent=label;styleSelect.append(o)}
 $('plus').before(styleSelect);
+const journeyPanel=document.createElement('section');
+journeyPanel.id='journeyPanel';journeyPanel.style.cssText='border-bottom:1px solid #dce1d7;padding-bottom:12px;margin-bottom:12px';
+const journeyHeading=document.createElement('label');journeyHeading.htmlFor='journeySelect';journeyHeading.textContent='Biblical journeys';journeyHeading.className='eyebrow';journeyPanel.append(journeyHeading);
+const journeySelect=document.createElement('select');journeySelect.id='journeySelect';journeySelect.setAttribute('aria-label','Biblical journeys');journeySelect.style.cssText='width:100%;margin:5px 0;padding:6px';
+for(const [id,title] of [['','Places only'],...JOURNEYS.map(j=>[j.id,j.title])]){const o=document.createElement('option');o.value=id;o.textContent=title;journeySelect.append(o)}
+journeyPanel.append(journeySelect);
+const journeyDetails=document.createElement('div');journeyDetails.id='journeyDetails';journeyPanel.append(journeyDetails);
+if(adapted.full)$('placeSearch').closest('aside').prepend(journeyPanel);
+journeySelect.onchange=()=>chooseJourney(journeySelect.value);
+
 let mapStyle='terrain',tileTimer,tileGeneration=0,activeTileKey='',tileReady=false;
 const tileCache=new Map();
 function loadImage(url,cors){return new Promise((resolve,reject)=>{const image=new Image();if(cors)image.crossOrigin='anonymous';image.onload=()=>resolve(image);image.onerror=reject;image.src=url})}
@@ -112,7 +123,7 @@ async function updateTiles(){
 styleSelect.onchange=()=>{mapStyle=styleSelect.value;tileGeneration++;tileLayer.replaceChildren();waterOverlay.style.display='';activeTileKey='';tileReady=false;apply()};
 window.addEventListener('resize',scheduleTiles);window.addEventListener('online',scheduleTiles);
 function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=!wideContext&&localScale&&(!wideReliefLoaded||localReliefLoaded)?'':'none';relief.style.display=!wideContext&&localScale&&localReliefLoaded?'':'none';terrainStatus();$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local view'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw();scheduleTiles()}
-function draw(){labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();const s=view.w/b.w;
+function draw(){labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();journeyLayer.replaceChildren();const s=view.w/b.w;
 const zoomRatio=view.w/b.w;
 if(context&&zoomRatio>2.5){
  for(const city of context.cities){
@@ -130,7 +141,9 @@ if(zoomRatio<=2.5&&within([lx,ly],view)){
 txt(labels,lx,ly-5*s,'Sea of Galilee',{fill:'#315b65','font-family':'Georgia,serif','font-style':'italic','font-size':19*s,'text-anchor':'middle'});
 txt(labels,lx,ly+13*s,'Lake Tiberias',{fill:'#4d777e','font-family':'Georgia,serif','font-size':10*s,'text-anchor':'middle'});
 }
+if(journey)drawJourney(s);
 for(const [i,p] of data.places.entries()){
+ if(journey)continue;
  if(!p.candidates.length)continue;
  if(i!==selected&&(adapted.full?(!adapted.focus||!adapted.focus.has(p.id)):zoomRatio>2.5))continue;
  const candidates=i===selected?(zoomRatio>2.5?[p.candidates[active]]:p.candidates):p.candidates.slice(0,1);
@@ -169,6 +182,69 @@ function preferredWidth(){
  return b.w/2;
 }
 function focusPlace(width){const p=selectedPoint();if(p)view=centeredAtlas(local(p,b),width,b,outer)}
+function fitPoints(pts){
+ if(!pts.length)return;
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const w=Math.max(b.w,(x1-x0)*1.35,(y1-y0)*b.w/b.h*1.35);
+ view=centeredAtlas([(x0+x1)/2,(y0+y1)/2],w,b,outer);apply()
+}
+function fitJourney(){fitPoints(journeyStops.filter(s=>s.coordinates).map(s=>local(s.coordinates,b)))}
+function chooseJourney(id){
+ journey=JOURNEYS.find(j=>j.id===id)||null;journeyStep=0;
+ journeyStops=journey?resolveJourney(journey,index):[];
+ journeySelect.value=journey?.id||'';
+ renderJourney();
+ if(journey){fitJourney();activateStop(0,false)}else apply();
+}
+function activateStop(i,center=false){
+ if(!journey||i<0||i>=journeyStops.length)return;
+ journeyStep=i;const stop=journeyStops[i];
+ if(stop.placeId){const p=data.places.findIndex(p=>p.id===stop.placeId);if(p>=0){selected=p;active=0;svg.dataset.placeId=stop.placeId;svg.dataset.placeName=data.places[p].name;renderDetails();if(center)focusPlace(preferredWidth())}}
+ renderJourney();apply();
+}
+function renderJourney(){
+ journeyDetails.replaceChildren();if(!journey)return;
+ dom('p',journey.passage+' · '+journeyStops.length+' ordered waypoints',journeyDetails,'note');
+ dom('p','Schematic connections, not reconstructed roads or sailing courses. Blue dashed = sea; brown dashed = land; grey dotted = unspecified. Some waypoints are passing references.',journeyDetails,'note');
+ const missing=journeyStops.filter(s=>!s.coordinates);if(missing.length)dom('p',missing.length+' waypoint(s) unavailable; no line drawn across missing positions.',journeyDetails,'note');
+ const tools=dom('div','',journeyDetails,'tools');
+ for(const [label,action,disabled] of [['Previous',()=>activateStop(journeyStep-1),journeyStep===0],['Next',()=>activateStop(journeyStep+1),journeyStep===journeyStops.length-1],['Fit route',fitJourney,false],['Locate stop',()=>activateStop(journeyStep,true),!journeyStops[journeyStep]?.coordinates]]){
+  const q=dom('button',label,tools);q.type='button';q.disabled=disabled;q.onclick=action;
+ }
+ const list=dom('div','',journeyDetails,'places');list.style.cssText='max-height:210px;overflow:auto;margin:8px 0';
+ for(const [i,stop] of journeyStops.entries()){
+  const q=dom('button',stop.number+'. '+stop.place+(stop.coordinates?'':' (unmapped)'),list);q.type='button';q.dataset.stop=String(i);q.setAttribute('aria-pressed',String(i===journeyStep));q.onclick=()=>activateStop(i);
+ }
+ const current=journeyStops[journeyStep];if(current){
+  const a=dom('a',refLabel(current.ref),journeyDetails,'ref');a.href='../#'+current.ref;if(embedded){a.target='_blank';a.rel='noopener'}
+  if(current.note)dom('p',current.note,journeyDetails,'note');
+  if(current.alternativeCount>1)dom('p','Mapped using the first ranked atlas identification; alternatives exist.',journeyDetails,'note');
+ }
+ list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+}
+function drawJourney(s){
+ const coords=journeyStops.map(p=>p.coordinates?local(p.coordinates,b):null);
+ for(let i=1;i<coords.length;i++){
+  const a=coords[i-1],z=coords[i];if(!a||!z)continue;
+  const travel=journeyStops[i].travel,color=travel==='sea'?'#326d95':travel==='land'?'#a34d37':'#656e6b';
+  el('path',{d:'M '+a.join(' ')+' L '+z.join(' '),fill:'none',stroke:color,'stroke-width':2.5*s,'stroke-dasharray':travel==='unspecified'?(2*s)+' '+(5*s):(7*s)+' '+(4*s),'data-leg':i,'pointer-events':'none'},journeyLayer);
+  const dx=z[0]-a[0],dy=z[1]-a[1],length=Math.hypot(dx,dy);
+  if(length>18*s){const x=(a[0]+z[0])/2,y=(a[1]+z[1])/2,ux=dx/length,uy=dy/length;
+   el('path',{d:'M '+(x-5*s*ux+3*s*uy)+' '+(y-5*s*uy-3*s*ux)+' L '+(x+4*s*ux)+' '+(y+4*s*uy)+' L '+(x-5*s*ux-3*s*uy)+' '+(y-5*s*uy+3*s*ux),fill:'none',stroke:color,'stroke-width':2*s,'pointer-events':'none'},journeyLayer)
+  }
+ }
+ // Co-located return visits remain distinct in the ordered list.
+ const unique=new Map();coords.forEach((p,i)=>{if(!p)return;const key=p.join(',');if(!unique.has(key)||i===journeyStep)unique.set(key,i)});
+ for(const i of unique.values()){
+  const p=coords[i];if(!within(p,view))continue;const stop=journeyStops[i],on=i===journeyStep;
+  const g=el('g',{class:'place',role:'button',tabindex:'0','aria-label':stop.number+'. '+stop.place,'data-journey-stop':i},journeyLayer);
+  el('circle',{cx:p[0],cy:p[1],r:7*s,fill:on?'#a34d37':'#344d45',stroke:'#fffdf4','stroke-width':1.5*s},g);
+  txt(g,p[0],p[1]+2.8*s,String(stop.number),{'font-size':8*s,'font-weight':'bold','text-anchor':'middle',fill:'white',style:'stroke:none'},g);
+  if(on)txt(g,p[0]+10*s,p[1]-8*s,stop.place,{'font-size':14*s,'font-weight':'bold',fill:'#863b27','stroke-width':3*s});
+  const title=el('title',{},g);title.textContent=stop.place+' · '+refLabel(stop.ref);
+  g.onclick=()=>{if(!moved)activateStop(i)};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activateStop(i)}}
+ }
+}
 function fitPlaces(){const pts=focusIndices().map(i=>data.places[i].candidates[0]?.coordinates).filter(Boolean).map(p=>local(p,b));if(!pts.length)return;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const w=Math.max(b.w,(x1-x0)*1.45,(y1-y0)*b.w/b.h*1.45);view=centeredAtlas([(x0+x1)/2,(y0+y1)/2],w,b,outer);apply()}
 $('fitPlaces').hidden=!(adapted.full&&adapted.focus?.size>1);$('fitPlaces').onclick=fitPlaces;
 function select(i,j=0,focus=false){selected=i;active=j;svg.dataset.placeId=data.places[i].id;svg.dataset.placeName=data.places[i].name;if(focus)focusPlace(preferredWidth());renderDetails();apply()}
@@ -178,7 +254,7 @@ function renderList(){
  const indices=showAll?data.places.map((_,i)=>i):focusIndices();
  const matches=indices.filter(i=>data.places[i].name.toLowerCase().includes(search.toLowerCase()));
  $('placeCount').textContent=matches.length+' place'+(matches.length===1?'':'s');
- for(const i of matches){const p=data.places[i],q=dom('button',p.name,list);q.setAttribute('aria-pressed',String(i===selected));q.onclick=()=>select(i,0,true);if(p.candidates.length>1)dom('span','?',q,'small')}
+ for(const i of matches){const p=data.places[i],q=dom('button',p.name,list);q.setAttribute('aria-pressed',String(i===selected));q.onclick=()=>{if(journey)chooseJourney('');select(i,0,true)};if(p.candidates.length>1)dom('span','?',q,'small')}
 }
 $('placeSearch').oninput=e=>{search=e.target.value;renderList()};
 $('allPlaces').hidden=!adapted.full||!adapted.focus;
@@ -193,12 +269,13 @@ function renderDetails(){renderList();
  else {const a=dom('a','OpenBible.info identification details ↗',d,'small');a.href='https://www.openbible.info/geo/ancient/'+p.id;if(embedded){a.target='_blank';a.rel='noopener'}}
 }
 function zoom(k,fx=.5,fy=.5){const w=Math.max(b.w/4,Math.min(outer.w,view.w*k)),h=w*b.h/b.w;view=clampAtlas({x:view.x+(view.w-w)*fx,y:view.y+(view.h-h)*fy,w},b,outer);apply()}
-$('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1/.7);$('reset').onclick=()=>{focusPlace(b.w);apply()};$('regional').onclick=()=>{if(adapted.full)focusPlace(b.w*9);else view=centeredAtlas(local([35.4,31.8],b),b.w*9,b,outer);apply()};$('wide').onclick=()=>{view={...outer};apply()};$('locate').onclick=()=>{focusPlace(preferredWidth());apply()};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('panel').requestFullscreen()}catch{ $('terrain').textContent='Full-screen display not supported.' }};
+$('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1/.7);$('reset').onclick=()=>{focusPlace(b.w);apply()};$('regional').onclick=()=>{if(adapted.full)focusPlace(b.w*9);else view=centeredAtlas(local([35.4,31.8],b),b.w*9,b,outer);apply()};$('wide').onclick=()=>{view={...outer};apply()};$('locate').onclick=()=>{if(journey)activateStop(journeyStep,true);else{focusPlace(preferredWidth());apply()}};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('panel').requestFullscreen()}catch{ $('terrain').textContent='Full-screen display not supported.' }};
 svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoom(e.deltaY>0?1.15:1/1.15,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
 svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;moved=false;drag={x:e.clientX,y:e.clientY,v:{...view},id:e.pointerId};if(!e.target.closest('.place'))svg.setPointerCapture(e.pointerId)});
 svg.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)moved=true;if(!moved)return;svg.classList.add('drag');const r=svg.getBoundingClientRect();view=clampAtlas({x:drag.v.x-dx/r.width*drag.v.w,y:drag.v.y-dy/r.height*drag.v.h,w:drag.v.w},b,outer);apply()});
 for(const event of ['pointerup','pointercancel','pointerleave'])svg.addEventListener(event,()=>{drag=null;svg.classList.remove('drag');if(event!=='pointerup')moved=false});
 select(first,0,adapted.full);if(groupView)fitPlaces();
+if(adapted.full&&JOURNEYS.some(j=>j.id===params.get('journey')))chooseJourney(params.get('journey'));
 async function terrain(){
  const t=tileRange(b),w=(t.x1-t.x0+1)*256,h=(t.y1-t.y0+1)*256,c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true}),jobs=[];
  for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)jobs.push(new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{ctx.drawImage(img,(x-t.x0)*256,(y-t.y0)*256);resolve()};img.onerror=()=>reject(Error('Terrain tile unavailable'));img.src='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+Z+'/'+x+'/'+y+'.png'}));
