@@ -235,12 +235,21 @@ function drawJourney(s){
  }
  // Co-located return visits remain distinct in the ordered list.
  const unique=new Map();coords.forEach((p,i)=>{if(!p)return;const key=p.join(',');if(!unique.has(key)||i===journeyStep)unique.set(key,i)});
- for(const i of unique.values()){
+ const visible=[...unique.values()].filter(i=>within(coords[i],view)).sort((a,b)=>Number(b===journeyStep)-Number(a===journeyStep));
+ const occupied=visible.map(i=>{const [x,y]=coords[i];return [x-9*s,y-9*s,x+9*s,y+9*s]});
+ const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ for(const i of visible){
   const p=coords[i];if(!within(p,view))continue;const stop=journeyStops[i],on=i===journeyStep;
   const g=el('g',{class:'place',role:'button',tabindex:'0','aria-label':stop.number+'. '+stop.place,'data-journey-stop':i},journeyLayer);
   el('circle',{cx:p[0],cy:p[1],r:7*s,fill:on?'#a34d37':'#344d45',stroke:'#fffdf4','stroke-width':1.5*s},g);
   txt(g,p[0],p[1]+2.8*s,String(stop.number),{'font-size':8*s,'font-weight':'bold','text-anchor':'middle',fill:'white',style:'stroke:none'},g);
-  if(on)txt(g,p[0]+10*s,p[1]-8*s,stop.place,{'font-size':14*s,'font-weight':'bold',fill:'#863b27','stroke-width':3*s});
+  const font=(on?14:12)*s,width=Math.max(20,stop.place.length*7.5)*s;
+  const choices=[[11,-8,'start'],[-11,-8,'end'],[11,17,'start'],[-11,17,'end']];
+  for(const [dx,dy,anchor] of choices){
+   const x=p[0]+dx*s,y=p[1]+dy*s,box=[x-(anchor==='end'?width:0)-2*s,y-font-2*s,x+(anchor==='start'?width:0)+2*s,y+4*s];
+   if(box[0]<view.x||box[2]>view.x+view.w||box[1]<view.y||box[3]>view.y+view.h||occupied.some(o=>overlaps(box,o)))continue;
+   txt(g,x,y,stop.place,{'font-size':font,'font-weight':on?'bold':'normal','text-anchor':anchor,fill:on?'#863b27':'#263e38','stroke-width':3*s});occupied.push(box);break;
+  }
   const title=el('title',{},g);title.textContent=stop.place+' · '+refLabel(stop.ref);
   g.onclick=()=>{if(!moved)activateStop(i)};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activateStop(i)}}
  }
