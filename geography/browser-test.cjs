@@ -84,6 +84,46 @@ const base='http://127.0.0.1:8765/';
   assert(await tile.locator('#map').isVisible(),'Atlas remains visible on mobile viewport');
   assert(await tile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Mobile atlas must not overflow horizontally');
   assert.deepEqual(tileErrors,[]);
+  // Test actual painted colors, not just successful image requests.
+  // The sea must stay blue even when detailed elevation tiles cover it.
+  await tile.setViewportSize({width:1200,height:900});
+  allowTiles=true;
+  await tile.goto(base+'geography/nt.html');
+  await tile.locator('#map[data-place-name="Capernaum"]').waitFor();
+  await tile.getByRole('button',{name:'Region',exact:true}).click();
+  await tile.waitForFunction(()=>document.querySelector('#terrain').textContent.includes('Detailed shaded terrain'),{},{timeout:30000});
+  async function sampleColors(points){
+    const png=await tile.locator('#map').screenshot({animations:'disabled',scale:'css'});
+    return tile.evaluate(async({png,points})=>{
+      const geo=await import('./geometry.mjs');
+      const pilot=await fetch('./galilee.json').then(r=>r.json());
+      const b=geo.extent(pilot.bounds),svg=document.querySelector('#map'),rect=svg.getBoundingClientRect();
+      const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+      const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+      const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+      return points.map(p=>{
+        const [x,y]=geo.local(p,b),sp=svg.createSVGPoint();sp.x=x;sp.y=y;
+        const q=sp.matrixTransform(svg.getScreenCTM());
+        const px=Math.round((q.x-rect.left)*img.width/rect.width),py=Math.round((q.y-rect.top)*img.height/rect.height);
+        if(px<0||py<0||px>=img.width||py>=img.height)throw Error('Sample outside map: '+p);
+        return Array.from(ctx.getImageData(px,py,1,1).data).slice(0,3);
+      });
+    },{png:png.toString('base64'),points});
+  }
+  const blue=rgb=>rgb[2]>rgb[0]+15&&rgb[1]>rgb[0]+15;
+  for(let i=0;i<2;i++){
+    await tile.waitForFunction(()=>document.querySelector('#terrain').textContent.includes('Detailed shaded terrain'));
+    const [sea,land]=await sampleColors([[34.5,32.7],[35.2,32.7]]);
+    assert(blue(sea),'Mediterranean must be blue: '+sea);
+    assert(!blue(land),'Inland Galilee must not be colored as sea: '+land);
+    if(i===0)await tile.getByRole('button',{name:'Zoom in'}).click();
+  }
+  await tile.getByRole('button',{name:'Wide',exact:true}).click();
+  await tile.waitForFunction(()=>!document.querySelector('#terrain').textContent.includes('Detailed shaded terrain'));
+  const [wideSea]=await sampleColors([[30,34.5]]);
+  assert(blue(wideSea),'Wide Mediterranean must be blue: '+wideSea);
+  console.log('Rendered pixel checks passed: blue Mediterranean and dry land at regional, closer and wide zoom levels.');
+  assert.deepEqual(tileErrors,[]);
   await tile.close();
   console.log('Detailed terrain, modern tiles, zoom, dragging, network fallback and mobile layout browser tests passed.');
   // Simulate unavailable full atlas data. Never display Bethsaida or another place.
