@@ -21,7 +21,7 @@ def phrase_in(text, phrase):
 def name_morph(morph, lang):
     m = morph or ""
     return (m.startswith("Np") or m.startswith(("HNp","ANp"))) if lang in ("hbo","arc") else (
-        "PROPER" in m.upper() or (m.startswith("N-") and "-P" in m[2:]))
+        "PROPER" in m.upper() or (m.startswith("N-") and m.endswith(("-P", "-L"))))
 def nt_rows(root):
     for p in sorted((root/"data").glob("*/*.json")):
         if not p.stem.isdigit():
@@ -62,7 +62,12 @@ def audit(rows, dictionary):
                 index[lang,norm(form)].append(e)
     # NT Strong identifiers disambiguate inflected forms; preserve suffixes in inventory.
     strong = {"G1138":"David","G0011":"Abraham","G3475":"Moses","G2384":"Jacob","G4672":"Solomon",
-              "G2414":"Jerusalem","G2419":"Jerusalem","G0125":"Egypt","G2424":"Jesus/Joshua"}
+              "G2414":"Jerusalem","G2419":"Jerusalem","G0125":"Egypt","G2424":"Jesus/Joshua",
+              "G3972":"Paul","G4074":"Peter","G2491":"John","G4091":"Pilate","G4613":"Simon",
+              "G2243":"Elijah","G0921":"Barnabas","G2264":"Herod","G3137":"Mary/Miriam",
+              "G5095":"Timothy","G2455":"Judah/Judas/Jude","G2268":"Isaiah","G2385":"James/Jacob",
+              "G2464":"Isaac","G5376":"Philip","G4569":"Saul","G2501":"Joseph","G5103":"Titus",
+              "G0406":"Andrew","G0076":"Adam","G2197":"Zechariah","G2495":"Jonah"}
     by_name = {e["english"]:e for e in dictionary["entries"]}
     inventory = collections.defaultdict(collections.Counter)
     cases, occurrences = [], []
@@ -74,7 +79,12 @@ def audit(rows, dictionary):
         m = re.match(r"G\d{4}",lemma)
         if m and m[0] in strong:
             name = strong[m[0]]
-            candidates = [by_name[n] for n in name.split("/") if n in by_name]
+            resolved = [by_name[n] for n in name.split("/") if n in by_name]
+            if resolved:
+                candidates = resolved
+        if lemma in {"oshb:3068", "oshb:3069"}:
+            counts["divine_name_excluded"] += 1
+            continue
         # Common-noun homographs are review candidates, not name corrections.
         if not candidates and not name_morph(r["morph"],lang):
             continue
@@ -87,7 +97,7 @@ def audit(rows, dictionary):
         for layer in LAYERS:
             text = r[layer]
             if candidates:
-                if any(phrase_in(text,alias) for e in candidates for alias in e.get("english_variants_to_review",[])):
+                if any(phrase_in(text,alias) for e in candidates for alias in e.get("english_variants_to_review",[]) if not any(norm(alias)==norm(n) for n in names)):
                     flags.append(layer+":nonstandard-alias")
                 elif not any(phrase_in(text,n) for n in names):
                     flags.append(layer+":expected-name-not-found")
@@ -123,6 +133,7 @@ def self_test():
     assert r["counts"]["context-dependent-identity"]==1
     assert len(r["review"])==2
     assert name_morph("Np","hbo") and not name_morph("Nc","hbo")
+    assert name_morph("N-ASF-L","grc") and not name_morph("N-NSM","grc")
     assert not phrase_in("Davidson","David") and phrase_in("David's","David")
     print("Proper-name audit fixtures passed")
 def main():
@@ -140,6 +151,9 @@ def main():
     a.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result["counts"],indent=2))
     print("Distinct lemma groups:",len(result["groups"]))
+    print("Distinct alias-flagged source occurrences:",sum(any("nonstandard-alias" in f for f in x["flags"]) for x in result["review"]))
+    for item in [x for x in result["review"] if any("expected-name-not-found" in f for f in x["flags"])][:15]:
+        print("Mismatch candidate:", item["ref"], item["surface"], item["literal"], item["direct"], item["expected"])
     for item in [x for x in result["review"] if any("nonstandard-alias" in f for f in x["flags"])][:25]:
         print(item["ref"],item["surface"],item["literal"],item["direct"],item["expected"])
 if __name__=="__main__":
