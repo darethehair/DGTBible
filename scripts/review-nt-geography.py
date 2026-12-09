@@ -104,6 +104,42 @@ def review(index,records):
         if layers!={"dgt","literal"}:continue
         row["status"]="greek-cross-checked"
         row["crossCheckedGreekTokenIndices"]=[t["index"]]
+    # Explicit lexical classes: these are people, ethnic adjectives,
+    # official titles or languages, not directly named terrestrial places.
+    # A geographical expression ("land of ...", "region of ...", etc.)
+    # requires a separate contextual decision and is deliberately omitted.
+    nonplace_lexemes={
+        ("Thessalonica","G2331"),("Macedonia","G3110"),
+        ("Galilee 1","G1057"),("Cyprus","G2953"),("Cyrene","G2956"),
+        ("Tyre","G5183"),("Lycaonia","G3072"),("Athens","G0117"),
+        ("Alexandria","G0221"),("Corinth","G2881"),("Asia","G0775"),
+        ("Ephesus","G2180"),("Rome","G4514"),("Nazareth","G3480"),
+        ("Asia","G0774"),("Berea","G0961"),("Derbe","G1190"),
+        ("Jerusalem","G2453"),("Tarsus","G5018"),("Adramyttium","G0098"),
+        ("Alexandria","G0222"),("Antioch 1","G0491"),
+        ("Jerusalem","G2415"),("Nineveh","G3536"),("Nazareth","G3479"),
+        ("Phoenicia","G4949"),("Canaan","G5478"),("Crete","G2912"),
+        ("East","G0395"),("South 2","G3558H"),
+    }
+    # These titles name symbolic or unspecified referents, not a
+    # geographically identified site. Preserve the textual name in the Bible.
+    nonmap_classes={
+        ("Babylon 2","G0897"),("Babylon 3","G0897"),
+        ("Gog","G1136"),("Magog","G3098"),
+    }
+    # A reviewed exclusion is still distinct from verified positive links.
+    for row in rows.values():
+        if row["status"]!="name-match-candidate":continue
+        ev=row["evidence"]
+        if not ev["sourceAligned"] or len(ev["tokens"])!=1:continue
+        t=ev["tokens"][0]
+        key=(row["placeName"],t["strong"])
+        if key not in nonplace_lexemes and key not in nonmap_classes:continue
+        row["status"]="reviewed-excluded"
+        row["decision"]={"decision":"exclude","greek":t["greek"],
+            "reason":"Reviewed lexical class: person, people, origin adjective, language, title or direction; not a direct named place."
+                if key in nonplace_lexemes else "Symbolic or geographically unresolved referent; no terrestrial marker justified."}
+        excluded.append((row["ref"],row["placeId"]))
     # Consolidate remaining candidates by place and Greek lexical evidence.
     # A human can certify an unambiguous lexical identity once, then the
     # existing positional and two-layer checks apply to every occurrence.
@@ -213,6 +249,7 @@ def main():
             print("FWD",ref,"; ".join(r["placeName"] for r in group),ev["greek"],ev["dgt"],sep="|")
         for item in report["lexicalQueue"]:
             examples=item["examples"]
+            print("LEXREFS",item["placeName"],",".join(item["references"]),sep="|")
             print("LEX",item["placeName"],item["count"],json.dumps(item["codes"],ensure_ascii=False),json.dumps([{"ref":x["ref"],"greek":x["evidence"]["greek"],"tokens":x["evidence"]["tokens"],"dgt":x["evidence"]["dgt"]} for x in examples[:1]],ensure_ascii=False,separators=(",",":")),sep="|")
         for row in report["reverse"]:
             if row.get("resolution"):continue
