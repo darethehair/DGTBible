@@ -90,6 +90,21 @@ const base='http://127.0.0.1:8765/';
   allowTiles=true;
   await tile.goto(base+'geography/nt.html');
   await tile.locator('#map[data-place-name="Capernaum"]').waitFor();
+  // Selecting a small settlement from a wide map must choose local scale.
+  await tile.getByRole('button',{name:'Wide',exact:true}).click();
+  await tile.locator('#placeSearch').fill('Caesarea Philippi');
+  await tile.locator('#places').getByRole('button',{name:'Caesarea Philippi',exact:true}).click();
+  assert.equal(await tile.locator('#map').getAttribute('data-place-name'),'Caesarea Philippi');
+  assert((await tile.locator('#mapScale').textContent()).startsWith('Local'),'A settlement outside Galilee must open locally');
+  await tile.waitForFunction(()=>document.querySelector('#terrain').textContent.includes('Detailed shaded terrain'),{},{timeout:30000});
+  await tile.getByRole('button',{name:'Wide',exact:true}).click();
+  await tile.getByRole('button',{name:'Locate',exact:true}).click();
+  assert((await tile.locator('#mapScale').textContent()).startsWith('Local'),'Locate must restore settlement scale');
+  await tile.locator('#placeSearch').fill('Land of Israel');
+  await tile.locator('#places').getByRole('button',{name:'Land of Israel',exact:true}).click();
+  assert(!(await tile.locator('#mapScale').textContent()).startsWith('Local'),'A historical region must not be treated as a small settlement');
+  await tile.locator('#placeSearch').fill('Capernaum');
+  await tile.locator('#places').getByRole('button',{name:'Capernaum'}).click();
   await tile.getByRole('button',{name:'Region',exact:true}).click();
   await tile.waitForFunction(()=>document.querySelector('#terrain').textContent.includes('Detailed shaded terrain'),{},{timeout:30000});
   async function sampleColors(points){
