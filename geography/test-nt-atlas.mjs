@@ -28,3 +28,28 @@ assert.equal(initialPlace(pilot.places,null,rome.id,'acts.28.16'),-1);
 assert.equal(initialPlace(atlas.places,atlas.focus,'a91b732','acts.28.16'),-1);
 const rc=rome.candidates[0].coordinates;
 assert(Math.abs(rc[0]-12.5)<1&&Math.abs(rc[1]-41.9)<1,'Rome candidate should be in Rome');
+
+import {JOURNEYS,resolveJourney} from './journeys.mjs';
+assert.equal(JOURNEYS.length,5);
+const unresolved=[];
+for(const j of JOURNEYS){
+ const stops=resolveJourney(j,index);
+ assert(stops.length>=10,j.id);
+ for(const stop of stops){
+  assert(validRef(stop.ref));
+  assert(['land','sea','unspecified'].includes(stop.travel));
+  if(!stop.placeId||!stop.coordinates)unresolved.push(j.id+' '+stop.ref+' '+stop.place);
+  if(stop.placeId)assert(index.verseLinks[stop.ref].some(l=>l.id===stop.placeId));
+ }
+ console.log('JOURNEY',j.id,stops.length,'waypoints;',stops.filter(s=>s.coordinates).length,'mapped');
+}
+console.log('JOURNEY UNRESOLVED',JSON.stringify(unresolved));
+// No substitute place is allowed. An uncertain/missing identification is
+// displayed as a gap, never silently connected to unrelated coordinates.
+const bad=resolveJourney({stops:[{ref:'acts.28.16',place:'Bethsaida 1'}]},index)[0];
+assert.equal(bad.placeId,null);assert.equal(bad.coordinates,null);
+const paul=resolveJourney(JOURNEYS[0],index);
+assert(paul[0].placeId&&paul[0].coordinates);
+assert.equal(paul[0].placeId,paul.at(-1).placeId);
+const romeJourney=resolveJourney(JOURNEYS.find(j=>j.id==='paul-rome'),index);
+assert.equal(romeJourney.at(-1).placeId,rome.id);
