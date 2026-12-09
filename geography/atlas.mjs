@@ -1,5 +1,5 @@
 import {JOURNEYS,resolveJourney} from './journeys.mjs?v=139';
-import {Z,extent,local,contextExtent,clampAtlas,centeredAtlas,scaleBarKm,latitudeAt,tileRange,elevation,kmPerPixel} from './geometry.mjs';
+import {Z,WORLD,extent,local,contextExtent,clampAtlas,centeredAtlas,scaleBarKm,latitudeAt,tileRange,elevation,kmPerPixel} from './geometry.mjs';
 import {adaptIndex,validRef as isValidRef,refLabel,within,initialPlace} from './nt-atlas-data.mjs?v=131';
 const pilot=await fetch('./galilee.json').then(r=>{if(!r.ok)throw Error('Map data unavailable');return r.json()});
 const $=id=>document.getElementById(id),svg=$('map'),NS='http://www.w3.org/2000/svg',b=extent(pilot.bounds);
@@ -56,7 +56,7 @@ if(context){
 const localLand=el('rect',{x:0,y:0,width:b.w,height:b.h,fill:'#e7e4cf'});
 const relief=el('image',{x:0,y:0,width:b.w,height:b.h,preserveAspectRatio:'none'});
 el('path',{d:path(data.lake.coordinates),fill:'#9fc3c6',stroke:'#6a999e','stroke-width':1.3,'fill-rule':'evenodd','vector-effect':'non-scaling-stroke'});
-const tileLayer=el('g',{id:'tileLayer','pointer-events':'none'}),waterOverlay=el('g',{'pointer-events':'none'}),labels=el('g'),journeyLayer=el('g',{id:'journeyLayer'}),markers=el('g'),ornaments=el('g');
+const tileLayer=el('g',{id:'tileLayer','pointer-events':'none'}),waterOverlay=el('g',{'pointer-events':'none'}),gridLayer=el('g',{id:'coordinateGridLayer','pointer-events':'none','aria-hidden':'true'}),labels=el('g'),journeyLayer=el('g',{id:'journeyLayer'}),markers=el('g'),ornaments=el('g');
 // Explicitly paint the ocean above every terrain raster. SVG image/group
 // clipping alone is not reliable across browsers and elevation is not a
 // water mask: dry land can be below sea level.
@@ -71,6 +71,51 @@ waterOverlay.style.display='';
 const styleSelect=document.createElement('select');styleSelect.id='mapStyle';styleSelect.setAttribute('aria-label','Map style');
 for(const [value,label] of [['terrain','Terrain'],['modern','Modern map']]){const o=document.createElement('option');o.value=value;o.textContent=label;styleSelect.append(o)}
 $('plus').before(styleSelect);
+const gridToggle=document.createElement('input');gridToggle.type='checkbox';gridToggle.id='coordinateGrid';
+const gridLabel=document.createElement('label');gridLabel.htmlFor=gridToggle.id;gridLabel.style.cssText='display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:13px;padding:4px';
+gridLabel.append(gridToggle,document.createTextNode('Coordinate grid'));$('plus').before(gridLabel);
+const gridReadout=document.createElement('span');gridReadout.id='coordinateReadout';gridReadout.hidden=true;gridReadout.style.fontVariantNumeric='tabular-nums';$('terrain').after(gridReadout);
+const coordinateHint='Move pointer over map for coordinates';
+function longitudeAt(x){return x/WORLD*360-180}
+function coordinatesAt(x,y){return [longitudeAt(b.x+x),latitudeAt(b.y+y)]}
+function coordinateLabel(value,axis,precision){
+ const rounded=Number(value.toFixed(precision));
+ return Math.abs(rounded).toFixed(precision)+'°'+(rounded===0?'':axis==='lon'?(rounded<0?'W':'E'):(rounded<0?'S':'N'));
+}
+function drawGrid(){
+ gridLayer.replaceChildren();delete gridLayer.dataset.interval;
+ if(!gridToggle.checked)return;
+ const [west,north]=coordinatesAt(view.x,view.y),[east,south]=coordinatesAt(view.x+view.w,view.y+view.h);
+ const r=svg.getBoundingClientRect(),scale=Math.min(r.width/view.w,r.height/view.h);
+ if(!(scale>0))return;
+ const px=1/scale,target=Math.max((east-west)*100/Math.max(1,view.w*scale),(north-south)*75/Math.max(1,view.h*scale));
+ const power=10**Math.floor(Math.log10(target)),step=([1,2,5,10].find(k=>k*power>=target)||10)*power;
+ const precision=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
+ gridLayer.dataset.interval=String(step);
+ const lineAttrs={stroke:'#344b4c','stroke-opacity':'.4','stroke-width':'1','stroke-dasharray':'4 4','vector-effect':'non-scaling-stroke'};
+ const textAttrs={'font-size':11*px,fill:'#30464a','stroke-width':3*px};
+ for(let i=Math.ceil(west/step-1e-9);i<=Math.floor(east/step+1e-9);i++){
+  const lon=i*step,[x]=local([lon,0],b);
+  el('line',{x1:x,y1:view.y,x2:x,y2:view.y+view.h,...lineAttrs},gridLayer);
+  if(x>view.x+50*px&&x<view.x+view.w-50*px)txt(gridLayer,x,view.y+14*px,coordinateLabel(lon,'lon',precision),{...textAttrs,'text-anchor':'middle'});
+ }
+ for(let i=Math.ceil(south/step-1e-9);i<=Math.floor(north/step+1e-9);i++){
+  const lat=i*step,[,y]=local([0,lat],b);
+  el('line',{x1:view.x,y1:y,x2:view.x+view.w,y2:y,...lineAttrs},gridLayer);
+  if(y>view.y+30*px&&y<view.y+view.h-42*px)txt(gridLayer,view.x+5*px,y-3*px,coordinateLabel(lat,'lat',precision),textAttrs);
+ }
+}
+gridToggle.onchange=()=>{gridReadout.hidden=!gridToggle.checked;gridReadout.textContent=coordinateHint;drawGrid()};
+svg.addEventListener('pointermove',e=>{
+ if(!gridToggle.checked)return;
+ const matrix=svg.getScreenCTM();if(!matrix)return;
+ const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(matrix.inverse());
+ if(q.x<view.x||q.x>view.x+view.w||q.y<view.y||q.y>view.y+view.h){gridReadout.textContent=coordinateHint;return}
+ const [lon,lat]=coordinatesAt(q.x,q.y);
+ gridReadout.textContent=coordinateLabel(lat,'lat',4)+', '+coordinateLabel(lon,'lon',4);
+});
+svg.addEventListener('pointerleave',()=>{gridReadout.textContent=coordinateHint});
+new ResizeObserver(drawGrid).observe(svg);
 const journeyPanel=document.createElement('section');
 journeyPanel.id='journeyPanel';journeyPanel.style.cssText='border-bottom:1px solid #dce1d7;padding-bottom:12px;margin-bottom:12px';
 const journeyHeading=document.createElement('label');journeyHeading.htmlFor='journeySelect';journeyHeading.textContent='Biblical journeys';journeyHeading.className='eyebrow';journeyPanel.append(journeyHeading);
@@ -159,7 +204,7 @@ async function updateTiles(){
 styleSelect.onchange=()=>{mapStyle=styleSelect.value;tileGeneration++;clearTiles();apply()};
 window.addEventListener('resize',scheduleTiles);window.addEventListener('online',scheduleTiles);
 function apply(){svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));const localScale=view.w<=b.w*2.5;localLand.style.display=!wideContext&&localScale&&(!wideReliefLoaded||localReliefLoaded)?'':'none';relief.style.display=!wideContext&&localScale&&localReliefLoaded?'':'none';terrainStatus();$('mapScale').textContent=view.w<=b.w*2.5?(isGalilee(selectedPoint())?'Local · Galilee':'Local view'):view.w<=b.w*15?'Regional context':'Wider biblical world';$('plus').disabled=view.w<=b.w/4*1.001;$('minus').disabled=view.w>=outer.w*.999;$('regional').disabled=!context;$('wide').disabled=!context;draw();scheduleTiles()}
-function draw(){labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();journeyLayer.replaceChildren();const s=view.w/b.w;
+function draw(){drawGrid();labels.replaceChildren();markers.replaceChildren();ornaments.replaceChildren();journeyLayer.replaceChildren();const s=view.w/b.w;
 const zoomRatio=view.w/b.w;
 if(context&&zoomRatio>2.5){
  for(const city of context.cities){
@@ -307,7 +352,12 @@ $('allPlaces').onclick=()=>{showAll=!showAll;$('allPlaces').textContent=showAll?
 function renderDetails(){renderList();
  const p=data.places[selected],d=$('detail');d.replaceChildren();dom('div','Ancient place',d,'eyebrow');dom('h2',p.name,d);if(p.greek)dom('div',p.greek,d,'greek');const review=index?.verseLinks?.[requestedRef]?.find(l=>l.id===p.id)?.reviewStatus;if(review)dom('p',review==='greek-reviewed'?'Explicit Greek place reference reviewed.':review==='greek-cross-checked'?'Automatically cross-checked against Greek lexical and morphological evidence.':review==='review-required'?'Provisional source association — needs Greek review.':'Provisional source association — automated name match, not individually reviewed.',d,'note');
  dom('p',!p.candidates.length?'No usable mapped coordinates are available.':p.candidates.length>1?'Multiple source identifications. Select a candidate to see its position.':adapted.full?'One mapped source identification; the location may still be approximate.':'The pilot source reports high agreement on this location.',d);
- for(const [j,c] of p.candidates.entries()){const row=dom('div','',d,'candidate'),left=dom('div','',row);dom('strong',c.label,left);dom('div',c.confidence+(adapted.full?' · '+(c.coordinateType||'coordinate type unspecified'): ' confidence'),left,'note');const q=dom('button',j===active?'Selected':'Locate',row);q.onclick=()=>select(selected,j,true)}
+ for(const [j,c] of p.candidates.entries()){const row=dom('div','',d,'candidate'),left=dom('div','',row);dom('strong',c.label,left);dom('div',c.confidence+(adapted.full?' · '+(c.coordinateType||'coordinate type unspecified'): ' confidence'),left,'note');if(Array.isArray(c.coordinates)&&c.coordinates.every(Number.isFinite)){
+  const [lon,lat]=c.coordinates,coordinates=lat.toFixed(5)+', '+lon.toFixed(5);
+  const copy=dom('button',coordinates,left);copy.type='button';copy.className='note';copy.style.cssText='display:block;margin-top:4px;padding:3px 5px;font-size:11px;text-align:left;overflow-wrap:anywhere';
+  copy.title='Copy latitude, longitude';copy.setAttribute('aria-label','Copy coordinates: '+coordinates);
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(coordinates);copy.textContent='Copied!';setTimeout(()=>{copy.textContent=coordinates},1200)}catch{const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(copy);selection.removeAllRanges();selection.addRange(range);copy.title='Coordinates selected; press Ctrl+C or use Copy'}};
+ }const q=dom('button',j===active?'Selected':'Locate',row);q.onclick=()=>select(selected,j,true)}
  if(p.refs.length){dom('div',adapted.full?'Source-associated NT verses':'Selected NT references',d,'eyebrow');for(const ref of p.refs){const m=ref.match(/^(\w+) (\d+):(\d+)$/),key=isValidRef(ref)?ref:m?m[1].toLowerCase()+'.'+m[2]+'.'+m[3]:'';const a=dom('a',isValidRef(ref)?refLabel(ref):ref,d,'ref');a.href=key?'../#'+key:'../';if(embedded){a.target='_blank';a.rel='noopener'}a.title='Open verse in the Bible reader'}}
  else dom('p','Context marker; no direct verse association.',d,'note');
  if(p.id.startsWith('region-'))dom('p','DGTBible historical region supplement. Approximate illustrative marker, not a surveyed boundary. See Joshua 15 and 19; Matthew 2 and 4.',d,'note');
