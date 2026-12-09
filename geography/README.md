@@ -1,4 +1,4 @@
-# DGTBible New Testament geography atlas — v0.136
+# DGTBible New Testament geography atlas
 
 The atlas is available in Study mode via verse-specific Map links and the searchable Places Index, or as a [standalone atlas](https://darethehair.github.io/DGTBible/geography/nt.html). Search the whole NT, current book, chapter or verse; open a place or jump to an associated verse. Verses with several places can display them together. Local, Region, Wide, Locate, pan and continuous zoom support exploration.
 
@@ -48,3 +48,11 @@ node --check geography/atlas.mjs
 GitHub Actions also runs `geography/browser-test.cjs` using Chromium/Playwright. It verifies reader-to-map navigation (Rome), absence of the erroneous Rome link in Acts 19:40, all seven churches, wide zoom, terrain and modern tile painting, zoom/drag, network fallback, mobile overflow and runtime errors. Controlled tile fixtures test software behavior independently of third-party availability; subjective visual quality, live provider availability and offline use of a fully installed PWA on every device are not independently certified.
 
 The original Galilee pilot remains a historical fallback. See [import checkpoint](IMPORT-CHECKPOINT.md) for its earlier state. OT integration is a separate phase.
+
+## Biblical journeys (v0.139)
+
+Select **Biblical journeys** in the atlas sidebar. Four Paul itineraries and a selected Mark itinerary for Jesus are supplied by `journeys.mjs`. Waypoints are DGTBible's original narrative annotations of the cited verses, resolved against the existing reviewed index; no external journey dataset or road-routing service is required. The data carry stable journey identifiers, ordered verse references, place names, travel types and explanatory notes for future timeline integration.
+
+The tracks are schematic straight connections between known or approximate waypoints, not reconstructed ancient roads, coastal shipping routes or evidence of an exact visit to every named point. A missing coordinate breaks the line; alternative identifications are noted. Repeated visits are preserved in the ordered stop list. The Mark itinerary is selective, not a harmonization of the four Gospels. No date is invented for any stop. Planned but uncompleted destinations (e.g. Phoenix in Acts 27) are not plotted as visits.
+
+Choose Previous or Next to step through the itinerary, Locate stop for local detail, Fit route for the complete track, or the verse link to read the passage. Choose Places only to resume ordinary atlas exploration. The automated tests check waypoint resolution and browser navigation. The existing Bible text and alignment are unchanged.
