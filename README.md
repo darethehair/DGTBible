@@ -4,7 +4,7 @@
 
 ### Explore the New Testament in its original language.
 
-A fresh Direct Greek Translation. Four interactive text layers. Ancient manuscript photographs. Audio and reading plans.
+A fresh Direct Greek Translation. Four interactive text layers. Ancient manuscript photographs. Biblical geography atlas. Audio and reading plans.
 
 [**Open the Bible reader →**](https://darethehair.github.io/DGTBible/)
 
@@ -87,6 +87,14 @@ DGT aims to preserve the source's wording, structure, repetition and theological
 Select a crop to open the full manuscript page. Coordinates are approximate and can include neighboring text; unavailable or differently numbered passages are not fabricated. This optional noncommercial scholarly-study feature does not alter the SBLGNT or DGT wording. Photographs require an internet connection and have separate reuse terms.
 
 [Manuscript methodology, sources and credits](manuscript-engine/README.md)
+
+## Explore biblical geography
+
+Open a verse's **Map** link in Study mode or use the searchable **Places** index to explore New Testament locations. See a single location or all the places in a verse together, zoom from regional context to local terrain, and optionally switch to a modern OpenStreetMap view.
+
+The defined forward and reverse Greek-reference audits are complete: 808 retained associations (281 individually reviewed and 527 automatically cross-checked), 219 exclusions and zero unresolved candidates. Ancient-site identifications and territorial markers remain approximate where appropriate.
+
+[Open the atlas](https://darethehair.github.io/DGTBible/geography/nt.html) · [Methodology, audit and sources](geography/README.md)
 
 ## Listen and read
 
