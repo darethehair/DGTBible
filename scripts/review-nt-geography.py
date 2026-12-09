@@ -104,6 +104,18 @@ def review(index,records):
         if layers!={"dgt","literal"}:continue
         row["status"]="greek-cross-checked"
         row["crossCheckedGreekTokenIndices"]=[t["index"]]
+    # Consolidate remaining candidates by place and Greek lexical evidence.
+    # A human can certify an unambiguous lexical identity once, then the
+    # existing positional and two-layer checks apply to every occurrence.
+    lexical_queue=defaultdict(list)
+    for row in rows.values():
+        if row["status"]!="name-match-candidate":continue
+        ev=row["evidence"]
+        key=(row["placeId"],tuple((t["strong"],t["morph"]) for t in ev["tokens"]))
+        lexical_queue[key].append(row)
+    report["lexicalQueue"]=[{"placeId":pid,"placeName":group[0]["placeName"],
+        "codes":codes,"count":len(group),"examples":[{"ref":r["ref"],"evidence":r["evidence"]} for r in group[:2]],
+        "references":[r["ref"] for r in group]} for (pid,codes),group in lexical_queue.items()]
     # Use TAGNT's explicit location morphology independently of English names.
     # Only positional matches against the SBLGNT alignment qualify.
     forward=defaultdict(set)
@@ -199,6 +211,9 @@ def main():
         for ref,group in sorted(pending.items()):
             ev=group[0]["evidence"]
             print("FWD",ref,"; ".join(r["placeName"] for r in group),ev["greek"],ev["dgt"],sep="|")
+        for item in report["lexicalQueue"]:
+            examples=item["examples"]
+            print("LEX",item["placeName"],item["count"],json.dumps(item["codes"],ensure_ascii=False),json.dumps([{"ref":x["ref"],"greek":x["evidence"]["greek"],"tokens":x["evidence"]["tokens"],"dgt":x["evidence"]["dgt"]} for x in examples[:1]],ensure_ascii=False,separators=(",",":")),sep="|")
         for row in report["reverse"]:
             if row.get("resolution"):continue
             print("REV",row["ref"],row["strong"],row["greek"],row["gloss"],",".join(p["name"] for p in row["suggestedPlaces"]),row["status"],sep="|")
