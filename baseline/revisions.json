@@ -39,5 +39,35 @@
     "after_sha256": "fb8cf2ada1904b3b3d81d4aa11d875fddf6cea645d4970d4d4c76010a7b9f950",
     "reason": "μονογενῆ denotes Isaac as unique in the promise relationship; replace inherited his only begotten son with unique son in literal and gloss, preserving DGT and IDs.",
     "pull_request": 2
+  },
+  {
+    "chapter": "data/acts/12.json",
+    "verses": [
+      25
+    ],
+    "before_sha256": "dcd36e350145f4a14d75bcf3fb29c4f9033513fc3fa834153feb1ead41767101",
+    "after_sha256": "818d2e976fdd7e52d4f86f1487a202098cecae25f202bbae094737c0b70fbf25",
+    "reason": "SBLGNT εἰς Ἰερουσαλήμ explicitly gives the destination; restore 'to Jerusalem' in DGT with separate occurrence links to w6 and w7.",
+    "pull_request": 5
+  },
+  {
+    "chapter": "data/acts/15.json",
+    "verses": [
+      4
+    ],
+    "before_sha256": "44718f51d806a80001a5740ba6d00081a1e15aa67d93d8ac0f37a12d2488aa4b",
+    "after_sha256": "f5f01c36816468e095683d1cf42d43f782cb607dfc7ea2fb8e2413b13d1f8408",
+    "reason": "Greek Ἱεροσόλυμα is the conventional English name Jerusalem; replace untranslated Greek in literal text and its aligned token s4; preserve direct translation.",
+    "pull_request": 5
+  },
+  {
+    "chapter": "data/jude/01.json",
+    "verses": [
+      5
+    ],
+    "before_sha256": "80221827f8e52abff9c7a67ffa1fa62643264a61d1525534de6242fcea339ec2",
+    "after_sha256": "f9d036fe11e15bb45d8de50aeb944f6e9679eddce8a44c0c66ba5762f1607d68",
+    "reason": "SBLGNT Ἰησοῦς in context refers to Jesus; render as Jesus in literal text and its aligned token s10, consistent with existing DGT; preserve Greek reading.",
+    "pull_request": 5
   }
 ]
