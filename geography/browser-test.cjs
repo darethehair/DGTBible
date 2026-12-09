@@ -159,12 +159,16 @@ const base='http://127.0.0.1:8765/';
   assert(failedTiles>0,'Must exercise failed tile requests');
   assert.equal(fallbackLevel,blockedZoom-1,'Adjacent detailed level must replace the missing zoom');
   assert(await zoomFallback.locator('#tileLayer image').count()>0);
+  assert.equal(Number(await zoomFallback.locator('#tileLayer').getAttribute('data-requested-zoom')),blockedZoom);
   permitAll=true;
-  await zoomFallback.getByRole('button',{name:'Region',exact:true}).click();
-  await zoomFallback.waitForFunction(()=>{const d=document.querySelector('#tileLayer').dataset;return d.zoom&&d.zoom===d.requestedZoom},{},{timeout:30000});
+  // A previous complete layer may remain visible during the debounced load.
+  // Wait for the actual target of each transition, not a stale matching pair.
+  await zoomFallback.locator('#regional').click();
+  await zoomFallback.waitForFunction(z=>{const d=document.querySelector('#tileLayer').dataset;return !!d.zoom&&d.zoom===d.requestedZoom&&Number(d.zoom)<z},blockedZoom,{timeout:30000});
   await zoomFallback.locator('#locate').click();
-  await zoomFallback.waitForFunction(()=>{const d=document.querySelector('#tileLayer').dataset;return d.zoom&&d.zoom===d.requestedZoom},{},{timeout:30000});
+  await zoomFallback.waitForFunction(z=>{const d=document.querySelector('#tileLayer').dataset;return Number(d.requestedZoom)===z&&Number(d.zoom)===z},blockedZoom,{timeout:30000});
   assert.equal(Number(await zoomFallback.locator('#tileLayer').getAttribute('data-zoom')),blockedZoom);
+  assert(!(await zoomFallback.locator('#terrain').textContent()).includes('nearby zoom fallback'),'Recovered zoom must no longer report fallback');
   assert.deepEqual(zoomErrors,[]);
   await zoomFallback.close();
   console.log('Terrain zoom fallback passed: one unavailable zoom uses its adjacent detailed level and recovers when available.');
