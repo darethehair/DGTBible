@@ -1,0 +1,23 @@
+name: Isolated proper-name inventory
+on:
+  push:
+    branches: [audit/proper-names-inventory]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test checker
+        run: python scripts/audit-proper-names.py --self-test
+      - name: Inventory proper names and flag review candidates
+        run: python scripts/audit-proper-names.py --output proper-name-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proper-name-audit
+          path: proper-name-audit.json
