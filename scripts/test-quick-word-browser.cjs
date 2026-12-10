@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const url='http://localhost:8765/#john.3.16';
+  const url='http://localhost:8765/#john.1.1';
   for(const touch of [false,true]){
    const context=await browser.newContext({hasTouch:touch,isMobile:touch,viewport:touch?{width:390,height:844}:{width:1200,height:900}});
    const page=await context.newPage();await page.goto(url);await page.locator('#greek .align-token').first().waitFor();
@@ -16,6 +16,16 @@ const assert=require('node:assert/strict');
    else{await word.focus();await word.press('Enter');await box.waitFor({state:'visible'});await page.keyboard.press('Escape');assert.equal(await box.isVisible(),false)}
    await page.locator('#wordStudy summary').click();await page.locator('#wordPick').click();if(touch)await word.tap();else await word.click();
    assert.equal(await box.isVisible(),false);assert.ok(await page.locator('#wordQuery').inputValue());
+   // John 3:16 has a genuine edition difference (extra αὐτοῦ in the metadata source).
+   // Exact-form lookup remains available; never assert an unverified lexical ID.
+   await page.goto('http://localhost:8765/#john.3.16');await page.reload();
+   await page.waitForFunction(()=>document.getElementById('reference')?.textContent.includes('John 3:16'));
+   const unmatched=page.locator('#greek .align-token').first();
+   if(touch){await unmatched.tap();await unmatched.tap()}else await unmatched.click();
+   await box.locator('.word-detail-entry').first().waitFor();
+   assert.ok(await box.getByRole('button',{name:'Find this exact word',exact:true}).count());
+   assert.equal(await box.getByRole('button',{name:'Find all related forms',exact:true}).count(),0);
+   assert.match(await box.innerText(),/metadata unavailable/);
    await context.close();
   }
   console.log('Quick word study mouse, touch, keyboard and existing picking browser tests passed');
