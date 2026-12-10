@@ -34,6 +34,8 @@ const assert=require('node:assert/strict');
    await clickWord(rome);
    const map=box.getByRole('button',{name:'Show map: Rome',exact:true});
    await map.waitFor();assert.equal(await box.locator('[data-map-place]').count(),1);
+   // The map action must be outside the scrolling word-analysis body.
+   assert.equal(await box.locator('.quick-word-map-actions [data-map-place]').count(),1);
    await map.click();await page.locator('#geographyDialog').waitFor({state:'visible'});
    assert.match(await page.locator('#geographyFrame').getAttribute('src'),/name=Rome/);
    await page.locator('#closeGeography').click();

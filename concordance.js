@@ -104,7 +104,8 @@
      b.onclick=()=>{if(target===quickBody)closeQuick();openWordGeography(ref,place)};
      actions.append(b);
     }
-    target.append(actions);
+    if(target===quickBody){quickMapActions.replaceChildren(...actions.children);quickMapActions.hidden=false}
+    else target.append(actions);
    }
   }catch(e){if(current())target.textContent='Word information unavailable: '+e.message}
  }
@@ -275,8 +276,9 @@
  const quickHead=document.createElement('div');quickHead.className='quick-word-head';
  const quickTitle=document.createElement('strong');quickTitle.textContent='Word information';
  const quickClose=document.createElement('button');quickClose.type='button';quickClose.textContent='Close';
- const quickBody=document.createElement('div');quickBody.setAttribute('aria-live','polite');
- quickHead.append(quickTitle,quickClose);quickBox.append(quickHead,quickBody);document.body.append(quickBox);
+ const quickBody=document.createElement('div');quickBody.className='quick-word-body';quickBody.setAttribute('aria-live','polite');
+ const quickMapActions=document.createElement('div');quickMapActions.className='quick-word-map-actions word-detail-actions';quickMapActions.hidden=true;
+ quickHead.append(quickTitle,quickClose);quickBox.append(quickHead,quickBody,quickMapActions);document.body.append(quickBox);
  let quickGeneration=0, tapped=null, quickAnchor=null, pressed=null, pinnedElements=[];
  const wordTarget=e=>e.target.closest?.('.align-token');
  function verseContext(el){
@@ -293,7 +295,7 @@
   pinnedElements.forEach(t=>t.classList.add('word-tap-pinned'));
  }
  function closeQuick(clear=true){
-  ++quickGeneration;quickBox.hidden=true;quickBody.replaceChildren();quickAnchor=null;
+  ++quickGeneration;quickBox.hidden=true;quickBody.replaceChildren();quickMapActions.replaceChildren();quickMapActions.hidden=true;quickAnchor=null;
   if(clear){tapped=null;unpinWord();clearAlignment()}
  }
  function positionQuick(){
@@ -301,7 +303,8 @@
   if(quickBox.classList.contains('quick-word-touch')||innerWidth<600){quickBox.style.left='';quickBox.style.top='';return}
   const r=quickAnchor.getBoundingClientRect(),w=quickBox.offsetWidth,h=quickBox.offsetHeight;
   quickBox.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
-  quickBox.style.top=Math.max(8,r.bottom+8+h<=innerHeight?r.bottom+8:r.top-h-8)+'px';
+  const y=r.bottom+8+h<=innerHeight?r.bottom+8:r.top-h-8;
+  quickBox.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
  }
  function openQuick(el,ctx,touch){
   closeQuick(false);quickAnchor=el;quickBox.classList.toggle('quick-word-touch',touch);quickBox.hidden=false;
@@ -335,7 +338,9 @@
   const el=wordTarget(e),ctx=el&&verseContext(el);if(ctx){e.preventDefault();el.click()}
  });
  window.addEventListener('resize',positionQuick);
- window.addEventListener('scroll',()=>{if(quickAnchor&&!quickBox.classList.contains('quick-word-touch'))positionQuick()},{passive:true});
+ // Keep the panel fixed while the reader or its own content scrolls; never
+ // move its buttons beneath the pointer during native scroll-into-view.
+ // Reposition only when opening, after content loads, or on viewport resize.
  function clearStaleQuick(){if((tapped&&!verseContext(tapped))||(quickAnchor&&!verseContext(quickAnchor)))closeQuick()}
 
  // Grammar overlay: read only the verified per-occurrence morphology index.

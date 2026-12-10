@@ -225,3 +225,12 @@ html[data-theme="dark"] .align-token.word-tap-pinned{background:#315d93;color:#f
 @media(max-width:599px){#quickWordInfo{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:35vh}}
 
 .word-detail-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}
+
+/* Keep popup actions reachable even for long word information or small viewports. */
+#quickWordInfo:not([hidden]){display:flex;flex-direction:column;overflow:hidden;max-height:min(50dvh,25rem,calc(100dvh - 16px))}
+#quickWordInfo .quick-word-head{flex:none}
+#quickWordInfo .quick-word-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
+#quickWordInfo .quick-word-map-actions:not([hidden]){flex:none;border-top:1px solid var(--line);padding-top:.45rem;background:var(--paper)}
+#quickWordInfo .quick-word-map-actions[hidden]{display:none}
+#quickWordInfo.quick-word-touch:not([hidden]){max-height:min(40dvh,calc(100dvh - 16px))}
+@media(max-width:599px){#quickWordInfo:not([hidden]){max-height:min(40dvh,calc(100dvh - 16px))}}
