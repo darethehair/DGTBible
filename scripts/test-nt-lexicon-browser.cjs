@@ -1,11 +1,16 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const base='http://127.0.0.1:8766/';
 (async()=>{
  const browser=await chromium.launch({headless:true});
+ const server=spawn('python',['-m','http.server','8766','--bind','127.0.0.1'],{stdio:'ignore'});
  try{
+  for(let n=0;;n++){try{if((await fetch(base)).ok)break}catch{}if(n>=100)throw Error('Offline-test server did not start');await new Promise(r=>setTimeout(r,100))}
   const ctx=await browser.newContext({viewport:{width:1200,height:900}});
   const page=await ctx.newPage();
-  await page.goto('http://localhost:8765/#john.1.1');
+  await page.goto(base+'#john.1.1');
   const word=page.locator('#greek .align-token[data-ids="w5"]'),box=page.locator('#quickWordInfo');
   await word.click();
   await box.locator('.lexicon-meaning').first().waitFor();
@@ -18,10 +23,19 @@ const assert=require('node:assert/strict');
   await box.getByRole('button',{name:'Close',exact:true}).click();
   // Ensure service worker completed the new cache, not merely in-memory fetch.
   await page.waitForFunction(async()=>!!navigator.serviceWorker.controller&&!!await caches.match(new URL('nt-lexicon.json',location.href).href)&&!!await caches.match(new URL('concordance-index.json',location.href).href),{},{timeout:90000});
-  await ctx.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
-  await word.click();await box.locator('.lexicon-meaning').first().waitFor();
-  assert.match(await box.locator('.lexicon-meaning').first().innerText(),/λ[όό]γος/i);
-  assert.ok(await box.getByRole('button',{name:'Find all related forms',exact:true}).count());
-  console.log('Verified dictionary lookup, source attribution, external link and offline reload');
- }finally{await browser.close()}
+  // Stop a dedicated HTTP server. This tests actual network failure, without
+  // DevTools offline emulation's inconsistent treatment of navigation requests.
+  const stopped=once(server,'exit');server.kill();await stopped;
+  await assert.rejects(fetch(base+'?uncached-probe=1',{cache:'no-store'}));
+  const offline=await ctx.newPage();
+  const response=await offline.goto(base+'?offline-test=1#john.1.1',{waitUntil:'domcontentloaded'});
+  assert.ok(response?.fromServiceWorker(),'Offline navigation must be served by the service worker');
+  const offlineWord=offline.locator('#greek .align-token[data-ids="w5"]'),offlineBox=offline.locator('#quickWordInfo');
+  await offlineWord.click();await offlineBox.locator('.lexicon-meaning').first().waitFor();
+  assert.match(await offlineBox.locator('.lexicon-meaning').first().innerText(),/λ[όό]γος/i);
+  assert.ok(await offlineBox.getByRole('button',{name:'Find all related forms',exact:true}).count());
+  await offline.reload({waitUntil:'domcontentloaded'});
+  await offlineWord.click();await offlineBox.locator('.lexicon-meaning').first().waitFor();
+  console.log('Verified dictionary lookup, external link, cold offline navigation and offline reload with HTTP server stopped');
+ }finally{if(server.exitCode===null&&server.signalCode===null)server.kill();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
