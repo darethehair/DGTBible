@@ -195,3 +195,7 @@ Development planning is tracked in [ROADMAP.md](ROADMAP.md).
 | [DGTBible-Audio](https://github.com/darethehair/DGTBible-Audio) | Narration and personal narrator packages |
 
 Created by Darethehair with assistance from ChatGPT.
+
+### Offline Greek dictionary
+
+Click an aligned word (tap twice on touchscreens) to view the verified lexical identifier, contextual gloss, grammar, dictionary headword and brief gloss from STEPBible TBESG. Expand the full dictionary entry for usage details. Where an identifier represents several senses, all matching dictionary entries are shown without guessing which one applies. Traditional Strong's numbers link to Bible Hub in a new tab. The derived lexicon and concordance are cached for offline study after successful installation/update. See [source notices](NOTICE.md).

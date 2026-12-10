@@ -17,6 +17,27 @@
   if(!indexPromise) indexPromise=fetch('concordance-index.json').then(r=>{if(!r.ok)throw Error('Concordance index unavailable. Open the latest hosted version while online.');return r.json()}).then(d=>{if(d.schema!==4)throw Error('Unsupported concordance index');return d}).catch(e=>{indexPromise=null;throw e});
   return indexPromise;
  }
+ let lexiconPromise;
+ function loadLexicon(){
+  if(!lexiconPromise)lexiconPromise=fetch('nt-lexicon.json').then(r=>{if(!r.ok)throw Error('Lexicon unavailable');return r.json()}).then(d=>{if(d.schema!==1||!d.entries)throw Error('Invalid lexicon');return d.entries}).catch(()=>{lexiconPromise=null;return null});
+  return lexiconPromise;
+ }
+ function externalLink(label,url){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+ function renderLexicon(code,entries,box){
+  box.replaceChildren();
+  const rows=entries?.[code];
+  if(!rows?.length){box.textContent='Offline dictionary entry unavailable for this exact identifier.';return}
+  const attribution=document.createElement('small');attribution.className='lexicon-source';
+  attribution.append('Dictionary: ',externalLink('STEP Bible','https://www.stepbible.org/'),' · TBESG · CC BY 4.0');
+  box.append(attribution);
+  if(rows.length>1){const p=document.createElement('p');p.className='lexicon-note';p.textContent='Multiple dictionary senses share this identifier; the contextual gloss above is separate.';box.append(p)}
+  for(const [sense,lemma,roman,gloss,definition] of rows){
+   const p=document.createElement('p');p.className='lexicon-meaning';
+   const head=document.createElement('strong');head.textContent=lemma+(roman?' ('+roman+')':'');
+   p.append(head,' — '+gloss);box.append(p);
+   if(definition){const full=document.createElement('details');full.className='lexicon-definition';const summary=document.createElement('summary');summary.textContent='Full dictionary entry'+(rows.length>1?' · '+sense:'');const body=document.createElement('div');body.textContent=definition;full.append(summary,body);box.append(full)}
+  }
+ }
  function describeMorph(raw){
   const parts=String(raw||'').split('-'), pos=parts[0];
   const types={V:'Verb',N:'Noun',A:'Adjective',T:'Article',P:'Personal pronoun',R:'Relative pronoun',D:'Demonstrative pronoun',I:'Interrogative pronoun',X:'Indefinite pronoun',F:'Reflexive pronoun',S:'Possessive pronoun',C:'Reciprocal pronoun',ADV:'Adverb',CONJ:'Conjunction',PREP:'Preposition',PRT:'Particle',COND:'Conditional particle',HEB:'Hebrew word',ARAM:'Aramaic word',INJ:'Interjection'};
@@ -72,7 +93,7 @@
    const verse=chapter.verses.find(x=>x.v===v),a=verse?.alignment||{};
    target.replaceChildren();
    const heading=document.createElement('strong');heading.textContent='Selected word · '+(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;target.append(heading);
-   let count=0;const selectedPositions=[];
+   let count=0;const selectedPositions=[],lexiconSlots=[];
    for(const [pos,item] of (a.greek||[]).entries()){
     if(!(item.ids||[]).some(id=>sourceIds.includes(id)))continue;
     selectedPositions.push(pos);
@@ -83,7 +104,10 @@
     line.append(title);
     if(m){
      const [code,raw,gloss]=m;
-     const info=document.createElement('p');const strong=String(code).match(/^G(\d+)([A-Z]?)$/i);info.textContent=(strong?"Strong’s G"+Number(strong[1])+(strong[2]?" (source variant "+strong[2]+")":""):code)+(gloss?' — '+gloss:'');line.append(info);
+     const info=document.createElement('p');const strong=String(code).match(/^G(\d+)([A-Z]?)$/i);
+     const label=strong?"Strong’s G"+Number(strong[1])+(strong[2]?" (source variant "+strong[2]+")":""):code;
+     if(strong&&Number(strong[1])>=1&&Number(strong[1])<=5624){info.append(externalLink(label,'https://biblehub.com/greek/'+Number(strong[1])+'.htm'))}else info.append(label);
+     if(gloss)info.append(' — '+gloss);line.append(info);
      const gram=document.createElement('p');const terms=(describeMorph(raw)||'Grammar not decoded').split(' · ');terms.forEach((term,i)=>{if(i)gram.append(document.createTextNode(' · '));gram.append(helpWord(term))});if(raw)gram.append(document.createTextNode(' ['+raw+']'));line.append(gram);
     }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info)}
     const actions=document.createElement('div');actions.className='word-detail-actions';
@@ -91,9 +115,12 @@
     const add=(label,value,mode)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>find(value,mode);actions.append(b)};
     add('Find this exact word',item.text,'greek');
     if(m?.[0])add('Find all related forms',m[0],'lexical');
-    line.append(actions);target.append(line);count++;
+    line.append(actions);
+    if(m?.[0]){const dict=document.createElement('section');dict.className='word-lexicon';dict.textContent='Loading dictionary…';line.append(dict);lexiconSlots.push([m[0],dict])}
+    target.append(line);count++;
    }
    if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';target.append(p)}
+   if(lexiconSlots.length)void loadLexicon().then(entries=>{if(current())for(const [code,box] of lexiconSlots)renderLexicon(code,entries,box)});
    const ref=[slug,ch,v].join('.');
    const places=await wordGeography(ref,selectedPositions);
    if(!current())return;

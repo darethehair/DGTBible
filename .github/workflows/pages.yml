@@ -208,7 +208,10 @@ jobs:
           test -f data/acts/01.json
           test -f data/acts/28.json
       - name: Build derived concordance
-        run: python scripts/build-concordance.py
+        run: |
+          python scripts/build-concordance.py
+          python scripts/build-nt-lexicon.py
+          node --check concordance.js
       - name: Test manuscript engine and integration syntax
         run: |
           node --check app.js
@@ -245,6 +248,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node geography/browser-test.cjs
           NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-quick-word-browser.cjs
           NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-word-map-modes.cjs
+          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-nt-lexicon-browser.cjs
       - name: Cache pinned manuscript line index
         id: manuscript-cache
         uses: actions/cache@v4
