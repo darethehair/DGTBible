@@ -1,0 +1,23 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const url='http://localhost:8765/#john.3.16';
+  for(const touch of [false,true]){
+   const context=await browser.newContext({hasTouch:touch,isMobile:touch,viewport:touch?{width:390,height:844}:{width:1200,height:900}});
+   const page=await context.newPage();await page.goto(url);await page.locator('#greek .align-token').first().waitFor();
+   const word=page.locator('#greek .align-token').first(), box=page.locator('#quickWordInfo');
+   if(touch){await word.tap();assert.equal(await box.isVisible(),false);assert.ok(await page.locator('#verseCard .word-tap-pinned').count());await word.tap()}
+   else{await word.hover();assert.ok(await page.locator('#verseCard .align-token.active').count());assert.equal(await box.isVisible(),false);await word.click()}
+   await box.waitFor({state:'visible'});await box.locator('.word-detail-entry').first().waitFor();
+   assert.ok(await box.innerText());await box.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await box.isVisible(),false);
+   if(touch){await word.tap();assert.equal(await box.isVisible(),false);await page.locator('#reference').tap();assert.equal(await page.locator('.word-tap-pinned').count(),0)}
+   else{await word.focus();await word.press('Enter');await box.waitFor({state:'visible'});await page.keyboard.press('Escape');assert.equal(await box.isVisible(),false)}
+   await page.locator('#wordStudy summary').click();await page.locator('#wordPick').click();if(touch)await word.tap();else await word.click();
+   assert.equal(await box.isVisible(),false);assert.ok(await page.locator('#wordQuery').inputValue());
+   await context.close();
+  }
+  console.log('Quick word study mouse, touch, keyboard and existing picking browser tests passed');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

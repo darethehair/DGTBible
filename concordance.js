@@ -61,16 +61,17 @@
  window.addEventListener('resize',hideHelp);window.addEventListener('scroll',hideHelp,true);
 
  function clearDetails(){hideHelp();++selectionGeneration;details.replaceChildren();details.hidden=true}
- async function showDetails(slug,ch,v,sourceIds){
-  const gen=++selectionGeneration;details.replaceChildren();details.hidden=false;
-  details.textContent='Loading word information…';
+ async function showDetails(slug,ch,v,sourceIds,target=details,onFind=null){
+  const gen=target===details?++selectionGeneration:++quickGeneration;
+  const current=()=>gen===(target===details?selectionGeneration:quickGeneration);target.replaceChildren();target.hidden=false;
+  target.textContent='Loading word information…';
   try{
    const [d,chapter]=await Promise.all([load(),getChapter(slug,ch)]);
-   if(gen!==selectionGeneration)return;
+   if(!current())return;
    const i=d.refs.findIndex(r=>r[0]===slug&&r[1]===ch&&r[2]===v);
    const verse=chapter.verses.find(x=>x.v===v),a=verse?.alignment||{};
-   details.replaceChildren();
-   const heading=document.createElement('strong');heading.textContent='Selected word · '+(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;details.append(heading);
+   target.replaceChildren();
+   const heading=document.createElement('strong');heading.textContent='Selected word · '+(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;target.append(heading);
    let count=0;
    for(const [pos,item] of (a.greek||[]).entries()){
     if(!(item.ids||[]).some(id=>sourceIds.includes(id)))continue;
@@ -83,12 +84,12 @@
      const [code,raw,gloss]=m;
      const info=document.createElement('p');info.textContent=code+(gloss?' — '+gloss:'');line.append(info);
      const gram=document.createElement('p');const terms=(describeMorph(raw)||'Grammar not decoded').split(' · ');terms.forEach((term,i)=>{if(i)gram.append(document.createTextNode(' · '));gram.append(helpWord(term))});if(raw)gram.append(document.createTextNode(' ['+raw+']'));line.append(gram);
-     const b=document.createElement('button');b.type='button';b.textContent='Find all '+code+' forms';b.onclick=()=>{query.value=code;kind.value='lexical';void search()};line.append(b);
-    }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info)}
-    details.append(line);count++;
+     const b=document.createElement('button');b.type='button';b.textContent='Find all '+code+' forms';b.onclick=()=>{if(onFind)onFind(code,'lexical');else{query.value=code;kind.value='lexical';void search()}};line.append(b);
+    }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info);if(onFind){const b=document.createElement('button');b.type='button';b.textContent='Find exact Greek form';b.onclick=()=>onFind(item.text,'greek');line.append(b)}}
+    target.append(line);count++;
    }
-   if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';details.append(p)}
-  }catch(e){if(gen===selectionGeneration)details.textContent='Word information unavailable: '+e.message}
+   if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';target.append(p)}
+  }catch(e){if(current())target.textContent='Word information unavailable: '+e.message}
  }
  function phraseStarts(seq,parts){
   const starts=[];for(let i=0;i<=seq.length-parts.length;i++)if(parts.every((w,j)=>seq[i+j]===w))starts.push(i);return starts;
@@ -232,7 +233,7 @@
  form.addEventListener('submit',e=>{e.preventDefault();clearDetails();void search()});
  more.onclick=appendPage;
  back.onclick=async()=>{if(!origin)return;const o=origin;origin=null;back.hidden=true;if(o.range){await openRange(o.range);return}setMode(o.mode,false);await selectBook(o.slug,o.ch,o.v)};
- function setPicking(on){picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
+ function setPicking(on){if(on)closeQuick();picking=on;pick.setAttribute("aria-pressed",String(on));pick.textContent=on?"Cancel picking":"Pick a word from a verse";hint.hidden=!on;document.body.classList.toggle("word-picking",on)}
  pick.onclick=()=>{setPicking(!picking);if(picking){clearDetails();++searchGeneration;rows=[];offset=0;results.replaceChildren();panel.querySelector('#wordShown').textContent='';choices.replaceChildren();status.textContent="";more.hidden=true;back.hidden=true;origin=null;query.value="";kind.value="auto";panel.open=true;clearAlignment();const view=document.querySelector("#studyView:not([hidden]),#chapterView:not([hidden])");if(!view){setMode("study",false)}requestAnimationFrame(()=>{if(!picking)return;if(state.mode==="chapter")scrollToVerse("v"+state.verse,".chapter-toolbar","auto");else document.getElementById("verseCard")?.scrollIntoView({block:"start"})})}};
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
  // Explicit picking leaves ordinary hover and tap unchanged.
@@ -248,6 +249,77 @@
  document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()});
  document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='w'){const el=document.activeElement.closest?.('.align-token,.unaligned-token');if(el&&useToken(el))e.preventDefault()}});
  document.addEventListener('click',e=>{const el=e.target.closest?.('.align-token,.unaligned-token');if((picking||e.shiftKey)&&el){if(useToken(el)){e.preventDefault();e.stopPropagation()}}});
+
+
+ // Quick word information: mouse click, touch/pen second tap, keyboard Enter/Space.
+ // This is a UI-only selection; occurrence IDs and source data are never changed.
+ const quickBox=document.createElement('aside');quickBox.id='quickWordInfo';quickBox.hidden=true;
+ quickBox.setAttribute('aria-label','Quick word information');quickBox.setAttribute('role','region');
+ const quickHead=document.createElement('div');quickHead.className='quick-word-head';
+ const quickTitle=document.createElement('strong');quickTitle.textContent='Word information';
+ const quickClose=document.createElement('button');quickClose.type='button';quickClose.textContent='Close';
+ const quickBody=document.createElement('div');quickBody.setAttribute('aria-live','polite');
+ quickHead.append(quickTitle,quickClose);quickBox.append(quickHead,quickBody);document.body.append(quickBox);
+ let quickGeneration=0, tapped=null, quickAnchor=null, pressed=null, pinnedElements=[];
+ const wordTarget=e=>e.target.closest?.('.align-token');
+ function verseContext(el){
+  const root=el.closest('.chapter-verse,#verseCard');
+  if(!root||root.closest('[hidden]'))return null;
+  const rr=root.dataset.rangeKey?.split('/');
+  return {root,slug:rr?.[0]||state.slug,ch:rr?+rr[1]:state.chapter,v:rr?+rr[2]:root.id==='verseCard'?state.verse:Number(root.id.slice(1))};
+ }
+ function unpinWord(){for(const el of pinnedElements)el.classList.remove('word-tap-pinned');pinnedElements=[]}
+ function pinWord(el,ctx){
+  unpinWord();const ids=(el.dataset.ids||'').split(',').filter(Boolean);
+  highlightWithin(ctx.root,ids,el.classList.contains('phrase-token'));
+  pinnedElements=[...ctx.root.querySelectorAll('.align-token.active')];
+  pinnedElements.forEach(t=>t.classList.add('word-tap-pinned'));
+ }
+ function closeQuick(clear=true){
+  ++quickGeneration;quickBox.hidden=true;quickBody.replaceChildren();quickAnchor=null;
+  if(clear){tapped=null;unpinWord();clearAlignment()}
+ }
+ function positionQuick(){
+  if(quickBox.hidden||!quickAnchor?.isConnected)return;
+  if(quickBox.classList.contains('quick-word-touch')||innerWidth<600){quickBox.style.left='';quickBox.style.top='';return}
+  const r=quickAnchor.getBoundingClientRect(),w=quickBox.offsetWidth,h=quickBox.offsetHeight;
+  quickBox.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  quickBox.style.top=Math.max(8,r.bottom+8+h<=innerHeight?r.bottom+8:r.top-h-8)+'px';
+ }
+ function openQuick(el,ctx,touch){
+  closeQuick(false);quickAnchor=el;quickBox.classList.toggle('quick-word-touch',touch);quickBox.hidden=false;
+  quickTitle.textContent='Word information · '+el.textContent.trim();
+  pinWord(el,ctx);
+  const ids=el.classList.contains('phrase-token')?[]:(el.dataset.ids||'').split(',').filter(Boolean);
+  void showDetails(ctx.slug,ctx.ch,ctx.v,ids,quickBody,(value,mode)=>{
+   closeQuick();clearDetails();origin={slug:ctx.slug,ch:ctx.ch,v:ctx.v,mode:state.mode,range:state.mode==='range'?rangeLookup:null};back.hidden=false;
+   query.value=value;kind.value=mode;panel.open=true;panel.scrollIntoView({block:'start'});void search();
+  }).finally(()=>{if(quickAnchor===el)positionQuick()});
+  positionQuick();
+ }
+ quickClose.onclick=()=>{const el=quickAnchor;closeQuick();if(el?.isConnected)el.focus({preventScroll:true})};
+ document.addEventListener('pointerdown',e=>{pressed={el:wordTarget(e),type:e.pointerType}},{capture:true});
+ document.addEventListener('pointercancel',()=>{pressed=null});
+ document.addEventListener('click',e=>{
+  const p=pressed;pressed=null;
+  if(quickBox.contains(e.target)||e.defaultPrevented||picking||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return;
+  const el=wordTarget(e),ctx=el&&verseContext(el);
+  if(!ctx){if(tapped||quickAnchor)closeQuick();return}
+  if(window.getSelection()?.toString())return;
+  const type=e.pointerType||(e.detail!==0&&p?.el===el?p.type:'mouse');
+  const touch=type==='touch'||type==='pen';
+  if(touch&&tapped!==el){closeQuick(false);tapped=el;pinWord(el,ctx);return}
+  if(quickAnchor===el&&!quickBox.hidden){closeQuick();return}
+  tapped=touch?el:null;openQuick(el,ctx,touch);
+ });
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&(tapped||quickAnchor)){closeQuick();return}
+  if(picking||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['Enter',' '].includes(e.key))return;
+  const el=wordTarget(e),ctx=el&&verseContext(el);if(ctx){e.preventDefault();el.click()}
+ });
+ window.addEventListener('resize',positionQuick);
+ window.addEventListener('scroll',()=>{if(quickAnchor&&!quickBox.classList.contains('quick-word-touch'))positionQuick()},{passive:true});
+ function clearStaleQuick(){if((tapped&&!verseContext(tapped))||(quickAnchor&&!verseContext(quickAnchor)))closeQuick()}
 
  // Grammar overlay: read only the verified per-occurrence morphology index.
  const overlay=document.getElementById('grammarOverlay'), legend=document.getElementById('grammarLegend');
@@ -388,7 +460,7 @@
  overlay.value=(savedGrammar==='combined'||Object.hasOwn(palettes,savedGrammar))?savedGrammar:'off';
  overlay.addEventListener('change',()=>{localStorage.setItem('dgt-grammar-overlay',overlay.value);void refreshGrammar()});
  // Reader render hooks schedule after the synchronous render, not on hover.
- window.refreshDgtGrammar=()=>{if(overlay.value==='off'){++overlayGeneration;clearGrammar();combinedOptions.hidden=true;legend.hidden=true;return}void refreshGrammar()};
+ window.refreshDgtGrammar=()=>{clearStaleQuick();if(overlay.value==='off'){++overlayGeneration;clearGrammar();combinedOptions.hidden=true;legend.hidden=true;return}void refreshGrammar()};
  window.refreshDgtGrammar();
 
 })();

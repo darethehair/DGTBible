@@ -210,3 +210,16 @@ html[data-theme="dark"] .ms-dialog{background:#17221d;color:#e8ece9}
 
 /* Optional geography pilot: separate from translation alignment. */
 .geography-links:not([hidden]){display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.geography-link{font-size:.9rem;text-decoration:underline;color:inherit}.geography-dialog{box-sizing:border-box;width:min(95vw,1200px);max-width:95vw;height:min(90vh,820px);max-height:90vh;padding:0;border:1px solid #84978b;border-radius:10px;background:#f5f3eb;color:#263d3a}.geography-dialog[open]{display:flex;flex-direction:column}.geography-dialog::backdrop{background:#0009}.geography-dialog-head{display:flex;justify-content:space-between;align-items:center;padding:.5rem 1rem;gap:.5rem}.geography-dialog-head button{color:#263d3a;background:#fffdf7}.geography-dialog iframe{border:0;width:100%;flex:1;min-height:0}
+
+/* Quick word study: persistent touch highlight and nonmodal information panel. */
+.align-token{touch-action:manipulation}
+.align-token.word-tap-pinned{background:#f1d979;box-shadow:0 0 0 2px #f1d97966}
+html[data-theme="dark"] .align-token.word-tap-pinned{background:#315d93;color:#fff;box-shadow:0 0 0 2px #6ea8fe66}
+#quickWordInfo{position:fixed;z-index:40;width:min(23rem,calc(100vw - 16px));max-height:min(50vh,25rem);overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:.65rem .8rem;font: .91rem/1.45 system-ui,sans-serif;overscroll-behavior:contain}
+#quickWordInfo[hidden]{display:none}
+#quickWordInfo .quick-word-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;border-bottom:1px solid var(--line);padding-bottom:.4rem;margin-bottom:.4rem}
+#quickWordInfo button{font:inherit;color:var(--accent);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:.35rem .6rem;cursor:pointer}
+#quickWordInfo p{margin:.25rem 0}
+#quickWordInfo .word-detail-entry{margin:.45rem 0;padding:.45rem 0;border-top:1px solid var(--line)}
+#quickWordInfo.quick-word-touch{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:35vh}
+@media(max-width:599px){#quickWordInfo{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:35vh}}
