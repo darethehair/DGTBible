@@ -223,3 +223,5 @@ html[data-theme="dark"] .align-token.word-tap-pinned{background:#315d93;color:#f
 #quickWordInfo .word-detail-entry{margin:.45rem 0;padding:.45rem 0;border-top:1px solid var(--line)}
 #quickWordInfo.quick-word-touch{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:35vh}
 @media(max-width:599px){#quickWordInfo{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:35vh}}
+
+.word-detail-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}

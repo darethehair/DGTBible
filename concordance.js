@@ -82,11 +82,15 @@
     line.append(title);
     if(m){
      const [code,raw,gloss]=m;
-     const info=document.createElement('p');info.textContent=code+(gloss?' — '+gloss:'');line.append(info);
+     const info=document.createElement('p');const strong=String(code).match(/^G(\d+)([A-Z]?)$/i);info.textContent=(strong?"Strong’s G"+Number(strong[1])+(strong[2]?" (source variant "+strong[2]+")":""):code)+(gloss?' — '+gloss:'');line.append(info);
      const gram=document.createElement('p');const terms=(describeMorph(raw)||'Grammar not decoded').split(' · ');terms.forEach((term,i)=>{if(i)gram.append(document.createTextNode(' · '));gram.append(helpWord(term))});if(raw)gram.append(document.createTextNode(' ['+raw+']'));line.append(gram);
-     const b=document.createElement('button');b.type='button';b.textContent='Find all '+code+' forms';b.onclick=()=>{if(onFind)onFind(code,'lexical');else{query.value=code;kind.value='lexical';void search()}};line.append(b);
-    }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info);if(onFind){const b=document.createElement('button');b.type='button';b.textContent='Find exact Greek form';b.onclick=()=>onFind(item.text,'greek');line.append(b)}}
-    target.append(line);count++;
+    }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info)}
+    const actions=document.createElement('div');actions.className='word-detail-actions';
+    const find=(value,mode)=>{if(onFind)onFind(value,mode);else{query.value=value;kind.value=mode;void search()}};
+    const add=(label,value,mode)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>find(value,mode);actions.append(b)};
+    add('Find this exact word',item.text,'greek');
+    if(m?.[0])add('Find all related forms',m[0],'lexical');
+    line.append(actions);target.append(line);count++;
    }
    if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';target.append(p)}
   }catch(e){if(current())target.textContent='Word information unavailable: '+e.message}

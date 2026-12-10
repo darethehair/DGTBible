@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
    if(touch){await word.tap();assert.equal(await box.isVisible(),false);assert.ok(await page.locator('#verseCard .word-tap-pinned').count());await word.tap()}
    else{await word.hover();assert.ok(await page.locator('#verseCard .align-token.active').count());assert.equal(await box.isVisible(),false);await word.click()}
    await box.waitFor({state:'visible'});await box.locator('.word-detail-entry').first().waitFor();
-   assert.ok(await box.innerText());await box.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await box.isVisible(),false);
+   assert.ok(await box.innerText());assert.ok(await box.getByRole('button',{name:'Find this exact word',exact:true}).count());assert.ok(await box.getByRole('button',{name:'Find all related forms',exact:true}).count());assert.match(await box.innerText(),/Strong’s G\d+/);await box.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await box.isVisible(),false);
    if(touch){await word.tap();assert.equal(await box.isVisible(),false);await page.locator('#reference').tap();assert.equal(await page.locator('.word-tap-pinned').count(),0)}
    else{await word.focus();await word.press('Enter');await box.waitFor({state:'visible'});await page.keyboard.press('Escape');assert.equal(await box.isVisible(),false)}
    await page.locator('#wordStudy summary').click();await page.locator('#wordPick').click();if(touch)await word.tap();else await word.click();
