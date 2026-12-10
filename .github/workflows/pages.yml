@@ -240,10 +240,11 @@ jobs:
       - name: Verify geography in actual browser before deploying
         run: |
           npm install --prefix "$RUNNER_TEMP/dgt-browser" playwright@1.57.0
-          "$RUNNER_TEMP/dgt-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/dgt-browser/node_modules/.bin/playwright" install --with-deps chromium firefox
           python -m http.server 8765 > "$RUNNER_TEMP/dgt-server.log" 2>&1 &
           NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node geography/browser-test.cjs
           NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-quick-word-browser.cjs
+          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-word-map-modes.cjs
       - name: Cache pinned manuscript line index
         id: manuscript-cache
         uses: actions/cache@v4
