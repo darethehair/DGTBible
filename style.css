@@ -234,3 +234,8 @@ html[data-theme="dark"] .align-token.word-tap-pinned{background:#315d93;color:#f
 #quickWordInfo .quick-word-map-actions[hidden]{display:none}
 #quickWordInfo.quick-word-touch:not([hidden]){max-height:min(40dvh,calc(100dvh - 16px))}
 @media(max-width:599px){#quickWordInfo:not([hidden]){max-height:min(40dvh,calc(100dvh - 16px))}}
+
+/* Map command is above, and isolated from, the scrollable grammar content. */
+#quickWordInfo .quick-word-map-actions:not([hidden]){position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:center;gap:.4rem;margin:0 0 .45rem;padding:0 0 .45rem;border-top:0;border-bottom:1px solid var(--line);isolation:isolate}
+#quickWordInfo .quick-word-map-actions button{position:relative;z-index:1;min-height:36px;touch-action:manipulation}
+#quickWordInfo .quick-word-body{position:relative;z-index:0;isolation:isolate;contain:paint}

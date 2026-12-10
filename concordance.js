@@ -278,7 +278,7 @@
  const quickClose=document.createElement('button');quickClose.type='button';quickClose.textContent='Close';
  const quickBody=document.createElement('div');quickBody.className='quick-word-body';quickBody.setAttribute('aria-live','polite');
  const quickMapActions=document.createElement('div');quickMapActions.className='quick-word-map-actions word-detail-actions';quickMapActions.hidden=true;
- quickHead.append(quickTitle,quickClose);quickBox.append(quickHead,quickBody,quickMapActions);document.body.append(quickBox);
+ quickHead.append(quickTitle,quickClose);quickBox.append(quickHead,quickMapActions,quickBody);document.body.append(quickBox);
  let quickGeneration=0, tapped=null, quickAnchor=null, pressed=null, pinnedElements=[];
  const wordTarget=e=>e.target.closest?.('.align-token');
  function verseContext(el){
@@ -300,11 +300,13 @@
  }
  function positionQuick(){
   if(quickBox.hidden||!quickAnchor?.isConnected)return;
+  // Reserve room for the full panel before async metadata changes its height.
   if(quickBox.classList.contains('quick-word-touch')||innerWidth<600){quickBox.style.left='';quickBox.style.top='';return}
-  const r=quickAnchor.getBoundingClientRect(),w=quickBox.offsetWidth,h=quickBox.offsetHeight;
+  const r=quickAnchor.getBoundingClientRect(),w=quickBox.offsetWidth;
+  const reserve=Math.min(innerHeight*.5,400,innerHeight-16);
   quickBox.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
-  const y=r.bottom+8+h<=innerHeight?r.bottom+8:r.top-h-8;
-  quickBox.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+  const y=r.bottom+8+reserve<=innerHeight?r.bottom+8:r.top-reserve-8;
+  quickBox.style.top=Math.max(8,Math.min(y,innerHeight-reserve-8))+'px';
  }
  function openQuick(el,ctx,touch){
   closeQuick(false);quickAnchor=el;quickBox.classList.toggle('quick-word-touch',touch);quickBox.hidden=false;
@@ -314,7 +316,7 @@
   void showDetails(ctx.slug,ctx.ch,ctx.v,ids,quickBody,(value,mode)=>{
    closeQuick();clearDetails();origin={slug:ctx.slug,ch:ctx.ch,v:ctx.v,mode:state.mode,range:state.mode==='range'?rangeLookup:null};back.hidden=false;
    query.value=value;kind.value=mode;panel.open=true;panel.scrollIntoView({block:'start'});void search();
-  }).finally(()=>{if(quickAnchor===el)positionQuick()});
+  });
   positionQuick();
  }
  quickClose.onclick=()=>{const el=quickAnchor;closeQuick();if(el?.isConnected)el.focus({preventScroll:true})};

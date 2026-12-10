@@ -36,7 +36,8 @@ const assert=require('node:assert/strict');
    await map.waitFor();assert.equal(await box.locator('[data-map-place]').count(),1);
    // The map action must be outside the scrolling word-analysis body.
    assert.equal(await box.locator('.quick-word-map-actions [data-map-place]').count(),1);
-   await map.click();await page.locator('#geographyDialog').waitFor({state:'visible'});
+   const hit=await map.evaluate(b=>{const r=b.getBoundingClientRect(),p={x:r.left+r.width/2,y:r.top+r.height/2},el=document.elementFromPoint(p.x,p.y);return {ok:el===b||b.contains(el),point:p,hit:el?.outerHTML.slice(0,240),rect:r.toJSON(),panel:b.closest('#quickWordInfo').getBoundingClientRect().toJSON(),body:b.closest('#quickWordInfo').querySelector('.quick-word-body').getBoundingClientRect().toJSON(),viewport:[innerWidth,innerHeight]}});console.log('Map button hit test',touch?'touch':'mouse',JSON.stringify(hit));assert.ok(hit.ok,JSON.stringify(hit));
+   if(touch)await map.tap();else await map.click();await page.locator('#geographyDialog').waitFor({state:'visible'});
    assert.match(await page.locator('#geographyFrame').getAttribute('src'),/name=Rome/);
    await page.locator('#closeGeography').click();
    // English word with the same occurrence ID gets the same map.
