@@ -26,6 +26,25 @@ const assert=require('node:assert/strict');
    assert.ok(await box.getByRole('button',{name:'Find this exact word',exact:true}).count());
    assert.equal(await box.getByRole('button',{name:'Find all related forms',exact:true}).count(),0);
    assert.match(await box.innerText(),/metadata unavailable/);
+   // Multiple locations in one verse: only the chosen occurrence may offer a map.
+   await page.goto('http://localhost:8765/#acts.19.21');await page.reload();
+   await page.waitForFunction(()=>document.getElementById('reference')?.textContent.includes('Acts 19:21'));
+   const clickWord=async el=>{if(touch){await el.tap();await el.tap()}else await el.click()};
+   const rome=page.locator('#greek .align-token[data-ids="w29"]');
+   await clickWord(rome);
+   const map=box.getByRole('button',{name:'Show map: Rome',exact:true});
+   await map.waitFor();assert.equal(await box.locator('[data-map-place]').count(),1);
+   await map.click();await page.locator('#geographyDialog').waitFor({state:'visible'});
+   assert.match(await page.locator('#geographyFrame').getAttribute('src'),/name=Rome/);
+   await page.locator('#closeGeography').click();
+   // English word with the same occurrence ID gets the same map.
+   const english=page.locator('#english .align-token[data-ids="w29"]').first();
+   await clickWord(english);await map.waitFor();assert.equal(await box.locator('[data-map-place]').count(),1);
+   await box.getByRole('button',{name:'Close',exact:true}).click();
+   // Paul is a person in this verse, not a location.
+   await clickWord(page.locator('#greek .align-token[data-ids="w7"]'));
+   await box.locator('.word-detail-entry').first().waitFor();
+   assert.equal(await box.locator('[data-map-place]').count(),0);
    await context.close();
   }
   console.log('Quick word study mouse, touch, keyboard and existing picking browser tests passed');

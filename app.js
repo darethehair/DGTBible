@@ -1,4 +1,4 @@
-const APP_VERSION='v0.146';
+const APP_VERSION='v0.147';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -34,7 +34,24 @@ function closeGeography(){if(geoDialog.open)geoDialog.close();geoFrame.removeAtt
 $('closeGeography').addEventListener('click',closeGeography);
 geoDialog.addEventListener('close',()=>{if(!geoDialog.open)geoFrame.removeAttribute('src')});
 let ntGeography=null;
-fetch('geography/generated/nt-index.json').then(r=>{if(!r.ok)throw Error('Geography unavailable');return r.json()}).then(d=>{if(d.schema!==1||!d.places||!d.verseLinks)throw Error('Invalid geography index');ntGeography=d;if(placesDialog.open)renderPlaces();if(state.data&&state.mode==='study'&&!geoDialog.open)refreshGeography(false)}).catch(()=>{});
+const ntGeographyReady=fetch('geography/generated/nt-index.json').then(r=>{if(!r.ok)throw Error('Geography unavailable');return r.json()}).then(d=>{if(d.schema!==1||!d.places||!d.verseLinks)throw Error('Invalid geography index');ntGeography=d;if(placesDialog.open)renderPlaces();if(state.data&&state.mode==='study'&&!geoDialog.open)refreshGeography(false)}).catch(()=>{});
+// Word-level maps use only positively reviewed, occurrence-specific Greek positions.
+async function wordGeography(ref,positions){
+ await ntGeographyReady;
+ if(!ntGeography||!positions.length)return [];
+ const chosen=new Set(positions),seen=new Set();
+ return (ntGeography.verseLinks[ref]||[]).flatMap(link=>{
+  const p=ntGeography.places[link.id];
+  if(!p?.candidates?.length||seen.has(link.id)||!['greek-reviewed','greek-cross-checked'].includes(link.reviewStatus)||!link.greekTokenIndices?.some(i=>chosen.has(i)))return [];
+  seen.add(link.id);return [{id:link.id,name:p.name}];
+ });
+}
+function wordGeographyUrl(ref,p){return 'geography/nt.html?'+new URLSearchParams({place:p.id,ref,name:p.name,v:APP_VERSION})}
+function openWordGeography(ref,p){
+ const url=wordGeographyUrl(ref,p);
+ if(typeof geoDialog.showModal!=='function'){location.href=url;return}
+ geoFrame.src=url+'&embed=1';if(!geoDialog.open)geoDialog.showModal();
+}
 function refreshGeography(close=true){
  if(close)closeGeography();geoLinks.replaceChildren();
  const ref=state.slug+'.'+state.chapter+'.'+state.verse;

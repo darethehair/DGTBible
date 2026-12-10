@@ -56,3 +56,7 @@ Select **Biblical journeys** in the atlas sidebar. Four Paul itineraries and a s
 The tracks are schematic straight connections between known or approximate waypoints, not reconstructed ancient roads, coastal shipping routes or evidence of an exact visit to every named point. A missing coordinate breaks the line; alternative identifications are noted. Repeated visits are preserved in the ordered stop list. The Mark itinerary is selective, not a harmonization of the four Gospels. No date is invented for any stop. Planned but uncompleted destinations (e.g. Phoenix in Acts 27) are not plotted as visits.
 
 Choose Previous or Next to step through the itinerary, Locate stop for local detail, Fit route for the complete track, or the verse link to read the passage. Choose Places only to resume ordinary atlas exploration. The automated tests check waypoint resolution and browser navigation. The existing Bible text and alignment are unchanged.
+
+### Word-level map access
+
+The word-information panel offers **Show map: Place** for a directly aligned selected word in Study, Chapter or Range mode when its exact Greek token position is positively reviewed or cross-checked in the geography index and mapped coordinates exist. The selection uses native occurrence IDs, not a global name or Strong's match, so other locations in the verse and unrelated names do not appear. Broad phrase-only and unverified associations are excluded. Existing verse-wide maps remain available.

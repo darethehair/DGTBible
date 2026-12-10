@@ -72,9 +72,10 @@
    const verse=chapter.verses.find(x=>x.v===v),a=verse?.alignment||{};
    target.replaceChildren();
    const heading=document.createElement('strong');heading.textContent='Selected word · '+(books.find(b=>b.slug===slug)?.name||slug)+' '+ch+':'+v;target.append(heading);
-   let count=0;
+   let count=0;const selectedPositions=[];
    for(const [pos,item] of (a.greek||[]).entries()){
     if(!(item.ids||[]).some(id=>sourceIds.includes(id)))continue;
+    selectedPositions.push(pos);
     const m=d.morphology[i]?.[pos], line=document.createElement('div');line.className='word-detail-entry';
     const title=document.createElement('strong');title.textContent=item.text;
     const roman=(a.translit||[]).filter(r=>(r.ids||[]).some(id=>(item.ids||[]).includes(id))).map(r=>r.text).join(' ');
@@ -93,6 +94,18 @@
     line.append(actions);target.append(line);count++;
    }
    if(!count){const p=document.createElement('p');p.textContent='No direct Greek word link for this selection.';target.append(p)}
+   const ref=[slug,ch,v].join('.');
+   const places=await wordGeography(ref,selectedPositions);
+   if(!current())return;
+   if(places.length){
+    const actions=document.createElement('div');actions.className='word-detail-actions';
+    for(const place of places){
+     const b=document.createElement('button');b.type='button';b.textContent='Show map: '+place.name;b.dataset.mapPlace=place.id;
+     b.onclick=()=>{if(target===quickBody)closeQuick();openWordGeography(ref,place)};
+     actions.append(b);
+    }
+    target.append(actions);
+   }
   }catch(e){if(current())target.textContent='Word information unavailable: '+e.message}
  }
  function phraseStarts(seq,parts){
