@@ -28,7 +28,7 @@
   const rows=entries?.[code];
   if(!rows?.length){box.textContent='Offline dictionary entry unavailable for this exact identifier.';return}
   const attribution=document.createElement('small');attribution.className='lexicon-source';
-  attribution.append('Dictionary: ',externalLink('STEP Bible','https://www.stepbible.org/'),' · TBESG · CC BY 4.0');
+  attribution.append('Dictionary: STEP Bible · TBESG · ',externalLink('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
   box.append(attribution);
   if(rows.length>1){const p=document.createElement('p');p.className='lexicon-note';p.textContent='Multiple dictionary senses share this identifier; the contextual gloss above is separate.';box.append(p)}
   for(const [sense,lemma,roman,gloss,definition] of rows){
@@ -107,6 +107,7 @@
      const info=document.createElement('p');const strong=String(code).match(/^G(\d+)([A-Z]?)$/i);
      const label=strong?"Strong’s G"+Number(strong[1])+(strong[2]?" (source variant "+strong[2]+")":""):code;
      if(strong&&Number(strong[1])>=1&&Number(strong[1])<=5624){info.append(externalLink(label,'https://biblehub.com/greek/'+Number(strong[1])+'.htm'))}else info.append(label);
+     if(strong){const stepCode='G'+strong[1].padStart(4,'0')+(strong[2]||'');info.append(' · ',externalLink('STEP Bible word study','https://www.stepbible.org/?q='+encodeURIComponent('version=SBLG|strong='+stepCode)+'&skipwelcome'))}
      if(gloss)info.append(' — '+gloss);line.append(info);
      const gram=document.createElement('p');const terms=(describeMorph(raw)||'Grammar not decoded').split(' · ');terms.forEach((term,i)=>{if(i)gram.append(document.createTextNode(' · '));gram.append(helpWord(term))});if(raw)gram.append(document.createTextNode(' ['+raw+']'));line.append(gram);
     }else{const info=document.createElement('p');info.textContent='Verified lexical/grammar metadata unavailable for this occurrence.';line.append(info)}

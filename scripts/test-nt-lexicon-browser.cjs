@@ -21,6 +21,11 @@ const base='http://127.0.0.1:8766/';
   const link=box.getByRole('link',{name:'Strong’s G3056',exact:true});
   assert.equal(await link.getAttribute('href'),'https://biblehub.com/greek/3056.htm');
   assert.equal(await link.getAttribute('target'),'_blank');
+  const step=box.getByRole('link',{name:'STEP Bible word study',exact:true});
+  const stepUrl=new URL(await step.getAttribute('href'));
+  assert.equal(stepUrl.origin,'https://www.stepbible.org');
+  assert.equal(stepUrl.searchParams.get('q'),'version=SBLG|strong=G3056');
+  assert.equal(await step.getAttribute('target'),'_blank');
   await box.locator('.lexicon-definition summary').first().click();
   assert.ok(await box.locator('.lexicon-definition[open]>div').first().innerText());
   await box.getByRole('button',{name:'Close',exact:true}).click();
@@ -28,7 +33,7 @@ const base='http://127.0.0.1:8766/';
   await page.waitForFunction(async()=>!!navigator.serviceWorker.controller&&!!await caches.match(new URL('nt-lexicon.json',location.href).href)&&!!await caches.match(new URL('concordance-index.json',location.href).href),{},{timeout:90000});
   const cached=await page.evaluate(async()=>{
    const reg=await navigator.serviceWorker.ready;
-   const cache=await caches.open('dgtbible-v164');
+   const cache=await caches.open('dgtbible-v165');
    const result={scope:reg.scope,controller:navigator.serviceWorker.controller?.scriptURL};
    for(const path of ['./','index.html','app.js','concordance.js','concordance-index.json','nt-lexicon.json','data/john/01.json']){
     const response=await cache.match(new URL(path,reg.scope).href);
