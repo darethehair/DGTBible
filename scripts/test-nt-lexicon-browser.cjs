@@ -5,10 +5,11 @@ const {once}=require('node:events');
 const base='http://127.0.0.1:8766/';
 (async()=>{
  const browser=await chromium.launch({headless:true});
- const server=spawn('python',['-m','http.server','8766','--bind','127.0.0.1'],{stdio:'ignore'});
+ let server=spawn('python',['-m','http.server','8766','--bind','127.0.0.1'],{stdio:'ignore'});
  try{
   for(let n=0;;n++){try{if((await fetch(base)).ok)break}catch{}if(n>=100)throw Error('Offline-test server did not start');await new Promise(r=>setTimeout(r,100))}
   const ctx=await browser.newContext({viewport:{width:1200,height:900}});
+  await ctx.route('https://**/*',route=>route.abort());
   const page=await ctx.newPage();
   page.on('pageerror',e=>console.log('Reader error:',e.message));
   page.on('requestfailed',r=>console.log('Reader request failed:',r.url(),r.failure()?.errorText));
@@ -27,7 +28,7 @@ const base='http://127.0.0.1:8766/';
   await page.waitForFunction(async()=>!!navigator.serviceWorker.controller&&!!await caches.match(new URL('nt-lexicon.json',location.href).href)&&!!await caches.match(new URL('concordance-index.json',location.href).href),{},{timeout:90000});
   const cached=await page.evaluate(async()=>{
    const reg=await navigator.serviceWorker.ready;
-   const cache=await caches.open('dgtbible-v163');
+   const cache=await caches.open('dgtbible-v164');
    const result={scope:reg.scope,controller:navigator.serviceWorker.controller?.scriptURL};
    for(const path of ['./','index.html','app.js','concordance.js','concordance-index.json','nt-lexicon.json','data/john/01.json']){
     const response=await cache.match(new URL(path,reg.scope).href);
@@ -63,5 +64,31 @@ const base='http://127.0.0.1:8766/';
   await offline.reload({waitUntil:'domcontentloaded'});
   await offlineWord.click();await offlineBox.locator('.lexicon-meaning').first().waitFor();
   console.log('Verified dictionary lookup, external link, cold offline navigation and offline reload with HTTP server stopped');
+  await offline.goto(base+'#acts.19.21');
+  await offline.waitForFunction(()=>document.querySelector('#reference')?.textContent.includes('Acts 19:21'));
+  const rome=offline.locator('#greek .align-token[data-ids="w29"]');
+  await rome.click();
+  await offlineBox.getByRole('button',{name:'Show map: Rome',exact:true}).click();
+  await offline.frameLocator('#geographyFrame').locator('#map[data-place-name="Rome"]').waitFor({state:'visible',timeout:30000});
+  await offline.locator('#closeGeography').click();
+  await offline.locator('#showManuscript').check();
+  await offline.waitForFunction(()=>document.querySelector('#manuscriptContent')?.textContent.includes('Manuscript unavailable'));
+  assert.ok(await rome.isVisible());
+  await offline.locator('#showManuscript').uncheck();
+  console.log('Offline unread chapter, map and graceful manuscript failure passed');
+  const timeline=await ctx.newPage();
+  const timelineResponse=await timeline.goto(base+'timeline/index.html?ref=acts.19.21');
+  assert.ok(timelineResponse?.fromServiceWorker());
+  await timeline.locator('#chart text').first().waitFor();
+  assert.match(await timeline.locator('#summary').innerText(),/Estimated composition/);
+  await timeline.close();
+  await assert.rejects(offline.evaluate(()=>fetch('missing-offline-test.json',{cache:'no-store'})));
+  console.log('Offline timeline query and missing resource handling passed');
+  server=spawn('python',['-m','http.server','8766','--bind','127.0.0.1'],{stdio:'ignore'});
+  for(let n=0;;n++){try{if((await fetch(base)).ok)break}catch{}if(n>=100)throw Error('Recovery server did not start');await new Promise(r=>setTimeout(r,100))}
+  await offline.reload({waitUntil:'domcontentloaded'});
+  await offline.locator('#greek .align-token').first().waitFor();
+  assert.ok(await offline.evaluate(async()=>{const r=await fetch('nt-lexicon.json',{cache:'no-store'});return r.ok&&!!(await r.json()).entries.G3056}));
+  console.log('Reader recovered after network returned');
  }finally{if(server.exitCode===null&&server.signalCode===null)server.kill();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
