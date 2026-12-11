@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node streaming-lab-src/device-risk.test.mjs
       - run: bash scripts/build-streaming-lab.sh
       - uses: actions/upload-artifact@v4
         with:
