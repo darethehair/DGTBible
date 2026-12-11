@@ -19,3 +19,16 @@ assert.deepEqual(encodeMms('ΛΟ\u0301ΓΟΣ',mms),[0,39,0,83,0,20,0,77,0,23,0])
 assert.throws(()=>encodeMms('abc',mms),/Unsupported Greek characters/);
 assert.throws(()=>parseMmsTokens('bad line'),/Malformed MMS token/);
 console.log('MMS token parsing, Unicode normalization and blank interleaving passed');
+
+import {monotonicGreek,audioKey,evictionPlan} from './audio-cache.mjs';
+assert.equal(monotonicGreek('ἀγάπη'),'αγάπη');
+assert.equal(monotonicGreek('Ἰησοῦς'),'Ιησούς');
+assert.equal(monotonicGreek('ἐποίησεν'),'εποίησεν');
+assert.equal(monotonicGreek('ἀρχῇ'),'αρχή');
+assert.equal(monotonicGreek('πνεῦμα'),'πνεύμα');
+assert.equal(monotonicGreek('καῒ'),'καΐ');
+assert.equal(monotonicGreek('θεός'),'θεός');
+assert.deepEqual(evictionPlan([{url:'a',bytes:8,used:1},{url:'b',bytes:5,used:2}],6),{remove:['a'],total:5});
+assert.notEqual(audioKey({kind:'piper',modelUrl:'a'},{phonemes:'l',speed:1}),audioKey({kind:'piper',modelUrl:'b'},{phonemes:'l',speed:1}));
+assert.notEqual(audioKey({kind:'piper'},{phonemes:'l',speed:1}),audioKey({kind:'piper'},{phonemes:'l',speed:.9}));
+console.log('Greek monotonic conversion, cache identity and LRU eviction passed');

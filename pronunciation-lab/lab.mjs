@@ -1,4 +1,5 @@
 import {encodePhonemes,wavBlob} from './phonemes.mjs';
+import {WordAudioCache,audioKey} from './audio-cache.mjs';
 const $=id=>document.getElementById(id);
 const samples={Greek:[['λόγος','Word','ˈloɣos'],['θεός','God','θeˈos'],['ἀγάπη','Love','aˈɣapi'],['Ἰησοῦς','Jesus','ieˈsus'],['ἐποίησεν','Made','eˈpiisen']],Hebrew:[['בְּרֵאשִׁית','Beginning','bəreˈʃit'],['אֱלֹהִים','God','ʔeloˈhim'],['בָּרָא','Created','baˈraʔ'],['שָׁלוֹם','Peace','ʃaˈlom'],['יִשְׂרָאֵל','Israel','jisraˈʔel']],Aramaic:[['מַלְכָּא','King','malˈka'],['אֱלָהּ','God','ʔeˈlah'],['דִּי','Who / that','di'],['שְׁמַיָּא','Heavens','ʃəmaˈja'],['מַלְכוּ','Kingdom','malˈku']]};
 const HF='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
@@ -13,6 +14,18 @@ const engines={
 };
 let worker,ready=false,busy=false,audioURL=null,request=null;
 const clips=[];
+const wordCache=typeof caches!=='undefined'?new WordAudioCache(caches,new URL('./',location.href)):null;
+function setting(key,fallback){try{return localStorage.getItem('dgt-pronunciation-'+key)??fallback}catch{return fallback}}
+function saveSetting(key,value){try{localStorage.setItem('dgt-pronunciation-'+key,value)}catch{}}
+$('remember-audio').checked=setting('remember-audio','true')==='true';
+$('audio-limit').value=setting('audio-limit','25');
+if(!$('audio-limit').value)$('audio-limit').value='25';
+function cacheLimit(){return Number($('audio-limit').value)*1000000}
+async function usage(){try{if(!wordCache)throw Error('Cache unavailable');const u=await wordCache.usage();$('audio-usage').textContent=u.count+' saved · '+(u.bytes/1e6).toFixed(2)+' / '+$('audio-limit').value+' MB';}catch{$('audio-usage').textContent='Persistent audio cache unavailable.'}}
+$('remember-audio').onchange=()=>{saveSetting('remember-audio',String($('remember-audio').checked));void usage()};
+$('audio-limit').onchange=async()=>{saveSetting('audio-limit',$('audio-limit').value);try{await wordCache?.trim(cacheLimit())}catch{}await usage()};
+$('clear-audio').onclick=async()=>{try{await wordCache?.clear()}catch{}await usage()};
+void (async()=>{try{await wordCache?.trim(cacheLimit())}catch{}await usage()})();
 const nativeGreek=new Map([['λόγος','lˈoɣos'],['θεός','θeˈos'],['ἀγάπη','aɣˈapi'],['Ἰησοῦς','ˌiisˈus'],['ἐποίησεν','epˈiisˌen']]);
 function setGreekControls(){
  const greek=['greek','greekMedium'].includes($('engine').value);
@@ -29,14 +42,20 @@ function resetEngine(){worker?.terminate();worker=null;ready=false;setBusy(false
 $('engine').onchange=resetEngine;
 $('engine-note').textContent=engine().note;
 $('clear-clips').onclick=()=>{for(const url of clips.splice(0))URL.revokeObjectURL(url);$('comparison').replaceChildren()};
-function addClip(m){
+async function addClip(m){
  const rate=m.rate||24000,blob=wavBlob(new Float32Array(m.samples),rate);
+ let warning='';
+ if(request.cache&&wordCache){try{await wordCache.put(request.key,blob,cacheLimit())}catch{warning=' · cache write unavailable';}}
+ showClip(blob,m.ms.toFixed(0)+' ms',(m.samples.byteLength/4/rate).toFixed(2)+' seconds'+warning);
+ void usage();
+}
+function showClip(blob,timing,detail){
  if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(blob);$('audio').src=audioURL;
  const url=URL.createObjectURL(blob);clips.push(url);
  const row=document.createElement('div'),label=document.createElement('small'),player=document.createElement('audio');
- label.textContent=request.label+' · '+request.word+' · '+request.phonemes+' · '+m.ms.toFixed(0)+' ms';
+ label.textContent=request.label+' · '+request.word+' · '+request.phonemes+' · '+timing;
  player.controls=true;player.src=url;row.append(label,player);$('comparison').append(row);
- $('result').textContent='Generated in '+m.ms.toFixed(0)+' ms · '+(m.samples.byteLength/4/rate).toFixed(2)+' seconds. No audio sent to a server.';
+ $('result').textContent=timing+' · '+detail+'. No audio sent to a server.';
  setBusy(false);$('audio').play().catch(()=>{});
 }
 function select(row){$('word').value=row[0];$('phonemes').value=row[2];$('result').textContent='';setGreekControls();}
@@ -48,7 +67,7 @@ function language(name){
 }
 for(const name of Object.keys(samples)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>language(name);$('languages').append(b)}language('Greek');
 $('speed').oninput=()=>{$('rate').textContent=Number($('speed').value).toFixed(2)};
-function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value}
+function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value}
 function status(s){$('status').textContent=s}
 async function shell(){
  if(!('serviceWorker' in navigator)){ $('offline').textContent='Offline shell unavailable in this browser.';return;}
@@ -70,8 +89,11 @@ $('load').onclick=async()=>{
   worker.postMessage({type:'load',...engine()});
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
-$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=['greek','greekMedium'].includes($('engine').value),stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
+$('speak').onclick=async()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=['greek','greekMedium'].includes($('engine').value),stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
  const mms=engine().kind==='mms',original=(mms?$('word').value:$('phonemes').value).trim(),input=terminal&&!/[.!?]$/.test(original)?original+'.':original;
  request={label:engine().label+(stable?' (lower variation)':'')+(greek?($('legacy-padding').checked?' · extra pad':' · no extra pad'):''),word:$('word').value,phonemes:input};
- worker.postMessage({type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek||mms,initialPad:!greek||$('legacy-padding').checked})};
+ const options={type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek||mms,initialPad:!greek||$('legacy-padding').checked};
+ request.cache=$('remember-audio').checked;request.key=audioKey(engine(),options);
+ if(request.cache&&wordCache){try{const hit=await wordCache.get(request.key);if(hit){showClip(hit,'Cached recording','No synthesis required');void usage();return;}}catch{}}
+ worker.postMessage(options)};
 $('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};
