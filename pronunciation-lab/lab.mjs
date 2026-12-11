@@ -1,5 +1,6 @@
 import {encodePhonemes,wavBlob} from './phonemes.mjs';
 import {WordAudioCache,audioKey,monotonicGreek} from './audio-cache.mjs';
+import {verseSamples,greekVerseInput,verseMetrics} from './verses.mjs';
 const $=id=>document.getElementById(id);
 const samples={Greek:[['λόγος','Word','ˈloɣos'],['θεός','God','θeˈos'],['ἀγάπη','Love','aˈɣapi'],['Ἰησοῦς','Jesus','ieˈsus'],['ἐποίησεν','Made','eˈpiisen']],Hebrew:[['בְּרֵאשִׁית','Beginning','bəreˈʃit'],['אֱלֹהִים','God','ʔeloˈhim'],['בָּרָא','Created','baˈraʔ'],['שָׁלוֹם','Peace','ʃaˈlom'],['יִשְׂרָאֵל','Israel','jisraˈʔel']],Aramaic:[['מַלְכָּא','King','malˈka'],['אֱלָהּ','God','ʔeˈlah'],['דִּי','Who / that','di'],['שְׁמַיָּא','Heavens','ʃəmaˈja'],['מַלְכוּ','Kingdom','malˈku']]};
 const HF='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
@@ -13,7 +14,7 @@ const engines={
  greekMedium:{kind:'piper',modelUrl:PIPER+'6249c8a/el/el_GR/rapunzelina/medium/el_GR-rapunzelina-medium.onnx',cacheName:'dgt-pronunciation-piper-greek-medium-v1',label:'Piper Greek medium',note:'Rapunzelina medium (22.05 kHz), a separate model for comparison. Not a verified Koine voice.'},
  hebrew:{kind:'piper',modelUrl:PIPER+'04ca88f5685ca5253c701af3687e155b113bd512/he/he_IL/saspeech/medium/he_IL-saspeech-medium.onnx',cacheName:'dgt-pronunciation-piper-hebrew-v1',label:'Piper Hebrew',note:'Modern Hebrew SASPEECH voice (22.05 kHz); personal/non-commercial evaluation only. Aramaic is experimental, not native.'}
 };
-let worker,ready=false,busy=false,audioURL=null,request=null;
+let worker,ready=false,busy=false,audioURL=null,request=null,verseURL=null,verseKind=null;
 const clips=[];
 const wordCache=typeof caches!=='undefined'?new WordAudioCache(caches,new URL('./',location.href)):null;
 function setting(key,fallback){try{return localStorage.getItem('dgt-pronunciation-'+key)??fallback}catch{return fallback}}
@@ -40,11 +41,21 @@ $('original-cue').onclick=()=>{const row=samples.Greek.find(row=>row[0]===$('wor
 $('word').oninput=setGreekControls;
 function engine(){return engines[$('engine').value]}
 function resetEngine(){worker?.terminate();worker=null;ready=false;setBusy(false);$('progress').hidden=true;$('engine-note').textContent=engine().note;status('Selected voice not loaded.');setGreekControls();}
-$('engine').onchange=resetEngine;
+$('engine').onchange=()=>{resetEngine();syncVerse()};
 $('engine-note').textContent=engine().note;
 $('clear-clips').onclick=()=>{for(const url of clips.splice(0))URL.revokeObjectURL(url);$('comparison').replaceChildren()};
 async function addClip(m){
  const rate=m.rate||24000,blob=wavBlob(new Float32Array(m.samples),rate);
+ if(request.mode==='verse'){
+  try{
+   const metrics=verseMetrics(m.ms,m.samples.byteLength/4,rate);
+   if(verseURL)URL.revokeObjectURL(verseURL);
+   verseURL=URL.createObjectURL(blob);$('verse-audio').src=verseURL;
+   $('verse-result').textContent=request.label+' · '+request.ref+'\nGenerated in '+metrics.elapsed.toFixed(2)+' s · Audio '+metrics.seconds.toFixed(2)+' s · '+metrics.rtfx.toFixed(2)+'× real-time\nFresh synthesis; model load and caching excluded.';
+   $('verse-audio').play().catch(()=>{});
+  }catch(e){$('verse-result').textContent=e.message}
+  setBusy(false);return;
+ }
  let warning='';
  if(request.cache&&wordCache){try{await wordCache.put(request.key,blob,cacheLimit())}catch{warning=' · cache write unavailable';}}
  showClip(blob,m.ms.toFixed(0)+' ms',(m.samples.byteLength/4/rate).toFixed(2)+' seconds'+warning);
@@ -68,7 +79,7 @@ function language(name){
 }
 for(const name of Object.keys(samples)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>language(name);$('languages').append(b)}language('Greek');
 $('speed').oninput=()=>{$('rate').textContent=Number($('speed').value).toFixed(2)};
-function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('pocket-voice').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value}
+function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('pocket-voice').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value;$('speak-verse').disabled=value||!ready||!verseSamples[$('engine').value];$('verse-sample').disabled=value;$('verse-text').disabled=value;$('verse-cue').disabled=value;}
 function status(s){$('status').textContent=s}
 async function shell(){
  if(!('serviceWorker' in navigator)){ $('offline').textContent='Offline shell unavailable in this browser.';return;}
@@ -84,7 +95,7 @@ $('load').onclick=async()=>{
    if(m.type==='status')status(m.text);
    if(m.type==='ready'){ready=true;setBusy(false);$('progress').hidden=true;status(m.text)}
    if(m.type==='audio')addClip(m);
-   if(m.type==='error'){const wasReady=ready;setBusy(false);$('progress').hidden=true;if(wasReady)$('result').textContent=m.text;else{status(m.text);worker.terminate();worker=null}}
+   if(m.type==='error'){const wasReady=ready;setBusy(false);$('progress').hidden=true;if(wasReady)$(request?.mode==='verse'?'verse-result':'result').textContent=m.text;else{status(m.text);worker.terminate();worker=null}}
   };
   worker.onerror=e=>{ready=false;setBusy(false);$('progress').hidden=true;status('Engine error: '+e.message);worker?.terminate();worker=null};
   worker.postMessage({type:'load',...engine()});
@@ -98,4 +109,51 @@ $('speak').onclick=async()=>{if(!ready||busy)return;setBusy(true);$('result').te
  request.cache=$('remember-audio').checked;request.key=audioKey(engine(),options);
  if(request.cache&&wordCache){try{const hit=await wordCache.get(request.key);if(hit){showClip(hit,'Cached recording','No synthesis required');void usage();return;}}catch{}}
  worker.postMessage(options)};
+function updateVerseNote(){
+ const hebrew=verseKind==='hebrew';
+ $('verse-note').textContent=hebrew?'This sample uses a manually prepared approximate modern Hebrew phonetic cue. If you change the original text, enter its matching cue; arbitrary Hebrew conversion is not implemented.':'Spoken input: '+monotonicGreek($('verse-text').value.trim())+' · Modern Greek pronunciation.';
+}
+function selectVerse(){
+ const sample=verseSamples[verseKind]?.[Number($('verse-sample').value)];
+ if(!sample)return;
+ $('verse-text').value=sample.text;$('verse-cue').value=sample.cue||'';updateVerseNote();
+}
+function syncVerse(){
+ const next=$('engine').value,samples=verseSamples[next];
+ $('verse-fields').hidden=!samples;$('verse-unavailable').hidden=!!samples;
+ if(!samples){verseKind=null;return;}
+ if(verseKind!==next){
+  verseKind=next;$('verse-sample').replaceChildren();
+  samples.forEach((sample,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=sample.ref;$('verse-sample').append(o)});
+  $('verse-cue-field').hidden=next!=='hebrew';selectVerse();
+  $('verse-result').textContent='';
+  $('verse-audio').pause();$('verse-audio').removeAttribute('src');$('verse-audio').load();
+  if(verseURL){URL.revokeObjectURL(verseURL);verseURL=null;}
+ }
+}
+$('verse-sample').onchange=selectVerse;
+$('verse-text').oninput=()=>{
+ if(verseKind==='hebrew')$('verse-cue').value='';
+ updateVerseNote();
+};
+$('speak-verse').onclick=()=>{
+ if(busy||!ready||!verseSamples[$('engine').value])return;
+ const pocket=engine().kind==='pocket',text=$('verse-text').value.trim();
+ try{
+  let input;
+  if(pocket)input=greekVerseInput(text);
+  else{
+   if(!/\p{Script=Hebrew}/u.test(text))throw Error('Enter Hebrew source text.');
+   input=$('verse-cue').value.trim();
+   if(!input)throw Error('Enter matching Hebrew phonetic cues for the source text.');
+   if(Array.from(input.normalize('NFD')).length>400)throw Error('Limit this experiment to 400 phoneme symbols.');
+  }
+  const sample=verseSamples[verseKind][Number($('verse-sample').value)];
+  const ref=sample&&sample.text===text?' '+sample.ref:'Custom verse';
+  request={mode:'verse',label:engine().label+(pocket?' · '+$('pocket-voice').value:''),ref,cache:false};
+  setBusy(true);$('verse-result').textContent='Generating full verse…';
+  worker.postMessage({type:'speak',verse:true,phonemes:input,speed:pocket?1:Number($('speed').value),stable:false,initialPad:true,guard:true,...(pocket?{voice:$('pocket-voice').value}:{})});
+ }catch(e){$('verse-result').textContent=e.message;setBusy(false)}
+};
+syncVerse();
 $('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};

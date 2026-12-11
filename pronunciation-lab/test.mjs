@@ -32,3 +32,15 @@ assert.deepEqual(evictionPlan([{url:'a',bytes:8,used:1},{url:'b',bytes:5,used:2}
 assert.notEqual(audioKey({kind:'piper',modelUrl:'a'},{phonemes:'l',speed:1}),audioKey({kind:'piper',modelUrl:'b'},{phonemes:'l',speed:1}));
 assert.notEqual(audioKey({kind:'piper'},{phonemes:'l',speed:1}),audioKey({kind:'piper'},{phonemes:'l',speed:.9}));
 console.log('Greek monotonic conversion, cache identity and LRU eviction passed');
+
+import {verseSamples,greekVerseInput,verseMetrics} from './verses.mjs';
+assert.equal(greekVerseInput('Ἐν ἀρχῇ ἦν ὁ λόγος.'),'Εν αρχή ήν ο λόγος.');
+assert.equal(greekVerseInput('ἐδάκρυσεν ὁ Ἰησοῦς'),'εδάκρυσεν ο Ιησούς.');
+assert.throws(()=>greekVerseInput('hello'),/Greek text/);
+assert.throws(()=>greekVerseInput('α'.repeat(401)),/400/);
+for(const s of verseSamples.pocket)assert.ok(greekVerseInput(s.text).length);
+assert.deepEqual(verseMetrics(2000,240000,24000),{elapsed:2,seconds:10,rtfx:5});
+const longCue='l'.repeat(101);
+assert.throws(()=>encodePiper(longCue,piper),/1–100/);
+assert.equal(encodePiper(longCue,piper,true,400).length,205);
+console.log('Full-verse normalization, bounded Piper input and real-time metrics passed');

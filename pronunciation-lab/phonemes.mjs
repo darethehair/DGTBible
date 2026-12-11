@@ -5,9 +5,9 @@ export function encodePhonemes(text,vocab){
  if(unknown.length)throw Error('Unsupported symbols: '+unknown.join(' ')+'. Edit the phonemes; no silent substitution.');
  return [0,...chars.map(c=>vocab[c]),0];
 }
-export function encodePiper(text,map,initialPad=true){
+export function encodePiper(text,map,initialPad=true,maxSymbols=100){
  const chars=Array.from(String(text).trim().normalize('NFD'));
- if(!chars.length||chars.length>100)throw Error('Enter 1–100 phoneme symbols.');
+ if(!chars.length||chars.length>maxSymbols)throw Error('Enter 1–'+maxSymbols+' phoneme symbols.');
  const eos=String.fromCharCode(36),reserved=['_','^',eos];
  const idsFor=c=>Array.isArray(map[c])&&map[c].length&&map[c].every(Number.isInteger);
  const missing=[...new Set(chars.filter(c=>!idsFor(c)||reserved.includes(c)))];

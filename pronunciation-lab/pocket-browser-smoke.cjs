@@ -49,6 +49,26 @@ const {firefox} = require('playwright');
   assert.equal(await page.locator('#pocket-input').innerText(),'πνεύμα');
   await page.locator('#clear-audio').click();
   await page.waitForFunction(()=>document.querySelector('#audio-usage').textContent.includes('0 saved'));
-  console.log('PASS: Firefox CPU synthesis, two speakers, persistent cache, offline model reload, new offline word and clear audio.');
+  async function verse(sampleIndex,rate){
+   await page.locator('#verse-sample').selectOption(String(sampleIndex));
+   await page.locator('#speak-verse').click();
+   await page.waitForFunction(()=>!document.querySelector('#speak-verse').disabled,{},{timeout:180000});
+   const result=await page.locator('#verse-result').innerText();
+   assert.match(result,/Generated in \d+\.\d+ s · Audio \d+\.\d+ s · \d+\.\d+× real-time/);
+   const data=await page.evaluate(async()=>{const b=await (await fetch(document.querySelector('#verse-audio').src)).arrayBuffer();const v=new DataView(b);return {rate:v.getUint32(24,true),seconds:(b.byteLength-44)/2/v.getUint32(24,true)}});
+   assert.equal(data.rate,rate);assert.ok(data.seconds>2);
+   console.log(JSON.stringify({verse:await page.locator('#verse-sample').locator('option:checked').innerText(),result,...data}));
+   await page.waitForFunction(()=>document.querySelector('#audio-usage').textContent.includes('0 saved'));
+  }
+  await page.locator('#pocket-voice').selectOption('kostas');
+  await verse(1,24000);
+  await context.setOffline(false);
+  await page.locator('#engine').selectOption('hebrew');
+  await page.locator('#load').click();
+  try{await page.waitForFunction(()=>!document.querySelector('#speak-verse').disabled,{},{timeout:240000});}catch(e){throw Error('Hebrew load failed: '+await page.locator('#status').innerText());}
+  await verse(1,22050);
+  await page.locator('#verse-text').fill('אוֹר');
+  assert.equal(await page.locator('#verse-cue').inputValue(),'');
+  console.log('PASS: Firefox words, two speakers, persistent cache, offline Greek reload and verse synthesis, Hebrew verse synthesis, uncached timing.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
