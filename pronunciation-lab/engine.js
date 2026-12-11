@@ -19,7 +19,9 @@ onmessage=async e=>{
     const {openPocket}=await import('./pocket-core.mjs');
     const get=async name=>new Uint8Array(await asset(cache,m.base+name));
     pocketEngine=await openPocket(ort,get);
-    if(pocketEngine.meta.language!=='greek'||pocketEngine.sr!==24000)throw Error('Unexpected PocketTTS Greek bundle');
+    const language=m.language||'greek';
+    if(!['greek','english'].includes(language)||pocketEngine.meta.language!==language||pocketEngine.sr!==24000)throw Error('Unexpected PocketTTS '+language+' bundle');
+    if(language==='english'){postMessage({type:'ready',text:'English PocketTTS ready · WASM CPU'});return;}
     report('Loading Eleni and Kostas voice states…');
     await pocketEngine.voice('eleni');await pocketEngine.voice('kostas');
     postMessage({type:'ready',text:'Greek PocketTTS ready · both speakers loaded · WASM CPU'});
@@ -47,11 +49,12 @@ onmessage=async e=>{
   }else if(m.type==='speak'){
    if(kind==='pocket'){
     if(!pocketEngine)throw Error('Load PocketTTS first.');
-    if(!['eleni','kostas'].includes(m.voice))throw Error('Unknown Greek speaker');
+    const voices=pocketEngine.meta.language==='english'?['alba','jane','george','michael']:['eleni','kostas'];
+    if(!voices.includes(m.voice))throw Error('Unknown PocketTTS speaker');
     const start=performance.now();
     const {samples,sr}=await pocketEngine.synth(m.phonemes,m.voice);
     if(!samples.length||!samples.every(Number.isFinite)||!samples.some(x=>Math.abs(x)>1e-5))throw Error('Invalid or silent PocketTTS audio.');
-    if(samples.length/sr>Math.max(3,Array.from(m.phonemes).length*.35))throw Error('Unusually long Greek recording; possible repetition. Try again with audio cache disabled.');
+    if(samples.length/sr>Math.max(3,Array.from(m.phonemes).length*.35))throw Error('Unusually long recording; possible repetition. Try again with audio cache disabled.');
     postMessage({type:'audio',samples:samples.buffer,rate:sr,ms:performance.now()-start},[samples.buffer]);
     return;
    }

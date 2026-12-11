@@ -113,7 +113,11 @@ Read in **Study**, **Chapter**, **Compact**, **Chronological** or custom **Passa
 
 Open **Word study / Concordance** to type a word or phrase, or pick a word from an aligned verse. Exact searches ignore case and accents, match consecutive words in order within a verse, and ignore intervening punctuation. Original-language results highlight corresponding directly aligned English occurrences. Search directly by Strong's Greek number (e.g. `G0026` for ἀγάπη), or select a Greek word to inspect its verified Strong's number, gloss and grammatical morphology and find related inflections. Related inflection and Strong's searches accept one word or identifier at a time. Lexical and grammar data are derived from verified pinned TAGNT tokens; uncertain matches are excluded.
 
-## Recorded audio
+## Audio narration
+
+**Experimental live Greek (Kostas):** the new live narrator synthesizes the original Greek text on your device using the Greek PocketTTS model. The first use downloads approximately 116 MB plus voice states; subsequent playback can reuse the local model cache. Existing selection, transport, speed and verse highlighting are retained. This voice uses modern Greek pronunciation, not reconstructed Koine. Recorded Greek and all three English narrators remain available during evaluation. See [speech attribution](NOTICE.md#neural-speech) and the [English listening experiment](pronunciation-lab/english.html). Generated verses are held temporarily in memory, not added to the recorded-audio library. Browser storage eviction may require another download.
+
+### Recorded audio
 
 Open **Recorded audio** and press **Play**. Study defaults to the displayed verse. Chapter and Compact default to the displayed chapter; Chronological defaults to the displayed event's ranges, and Passage defaults to the custom selection. You can also enter a verse range, a chapter range, a book, or a comma-separated selection.
 
@@ -144,7 +148,7 @@ Mark the selected verse, individual verses from the assignment list, or an entir
 ## Where we're going
 
 1. Complete the companion Old Testament's independent Hebrew/Aramaic MT and Greek LXX translations.
-2. Expand and refine recorded audio, including pronunciation review and offline availability.
+2. Evaluate live Greek narration and shared word pronunciation; compare live English voices against the recorded narrators before considering replacement. Reuse the Greek model for the Septuagint; Hebrew and Aramaic require phonetic conversion and licensing review. Retain recorded audio as a fallback until the replacements are verified.
 3. Maintain the reviewed NT corpus and improve study features without silently changing its text or alignment.
 4. Explore established NT–OT quotations and computationally discovered Greek parallels as future research.
 
