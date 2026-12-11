@@ -17,6 +17,28 @@ export function encodePiper(text,map,initialPad=true){
  for(const c of chars)ids.push(...map[c],...map['_']);
  ids.push(...map[eos]);return ids;
 }
+// MMS Sherpa export uses the original character-ID table and interspersed blank ID 0.
+// Token lines end in a space followed by the numeric ID; preserve a literal space token.
+export function parseMmsTokens(text){
+ const map=Object.create(null);
+ for(const line of String(text).replace(/\r/g,'').split('\n')){
+  if(!line.length)continue;
+  const m=line.match(/^(.*) ([0-9]+)$/u);
+  if(!m||!m[1])throw Error('Malformed MMS token table.');
+  const c=m[1],id=Number(m[2]);
+  if(Object.hasOwn(map,c)&&map[c]!==id)throw Error('Conflicting MMS token.');
+  map[c]=id;
+ }
+ if(!Object.keys(map).length)throw Error('Empty MMS token table.');
+ return map;
+}
+export function encodeMms(text,map){
+ const chars=Array.from(String(text).trim().toLowerCase().normalize('NFC'));
+ if(!chars.length||chars.length>80)throw Error('Enter 1–80 Greek characters.');
+ const missing=[...new Set(chars.filter(c=>!Object.hasOwn(map,c)))];
+ if(missing.length)throw Error('Unsupported Greek characters: '+missing.join(' ')+'. Original characters are not silently removed.');
+ const ids=[0];for(const c of chars)ids.push(map[c],0);return ids;
+}
 export function wavBlob(samples,rate){
  const buf=new ArrayBuffer(44+samples.length*2),v=new DataView(buf);
  const str=(p,s)=>{for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i))};

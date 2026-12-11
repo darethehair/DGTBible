@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {encodePhonemes,encodePiper,wavBlob} from './phonemes.mjs';
+import {encodePhonemes,encodePiper,parseMmsTokens,encodeMms,wavBlob} from './phonemes.mjs';
 assert.deepEqual(encodePhonemes('ˈlo',{ 'ˈ':156,l:54,o:57}),[0,156,54,57,0]);
 assert.throws(()=>encodePhonemes('ħ',{h:50}),/Unsupported symbols/);
 const b=await wavBlob(Float32Array.of(.25,-.25),24000).arrayBuffer();
@@ -12,3 +12,10 @@ assert.throws(()=>encodePiper('^',piper),/Unsupported symbols/);
 assert.throws(()=>encodePiper(eos,piper),/Unsupported symbols/);
 assert.throws(()=>encodePiper('l',{'^':[1],'_':[0],l:[24]}),/Invalid Piper vocabulary/);
 console.log('Kokoro/Piper phoneme validation and WAV encoding passed');
+
+const mms=parseMmsTokens('λ 39\nό 83\nγ 20\nο 77\nς 23\n  31\nἤ 0\n');
+assert.equal(mms[' '],31);
+assert.deepEqual(encodeMms('ΛΟ\u0301ΓΟΣ',mms),[0,39,0,83,0,20,0,77,0,23,0]);
+assert.throws(()=>encodeMms('abc',mms),/Unsupported Greek characters/);
+assert.throws(()=>parseMmsTokens('bad line'),/Malformed MMS token/);
+console.log('MMS token parsing, Unicode normalization and blank interleaving passed');

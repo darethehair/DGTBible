@@ -5,6 +5,7 @@ const HF='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/193
 const cacheName='dgt-pronunciation-model-v1',modelPath='onnx/model_quantized.onnx';
 const PIPER='https://huggingface.co/rhasspy/piper-voices/resolve/';
 const engines={
+ mms:{kind:'mms',base:'https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/main/grc/',cacheName:'dgt-pronunciation-mms-grc-v1',label:'MMS Ancient Greek',note:'Meta Ancient Greek MMS, converted to ONNX by Will Wade. Reads Greek spelling directly, not IPA. CC BY-NC 4.0; non-commercial evaluation only. First download is larger than Piper. The upstream revision is not yet pinned.'},
  kokoro:{kind:'kokoro',base:HF,modelPath,cacheName,label:'Kokoro English',note:'English-trained baseline. Natural voice, but not reliable for unfamiliar biblical sounds.'},
  greek:{kind:'piper',modelUrl:PIPER+'217ddc79818708b078d0d14a8fae9608b9d77141/el/el_GR/rapunzelina/low/el_GR-rapunzelina-low.onnx',cacheName:'dgt-pronunciation-piper-greek-v1',label:'Piper Greek',note:'Modern Greek voice (Rapunzelina, 16 kHz); trained on Greek speech, not historical Koine.'},
  greekMedium:{kind:'piper',modelUrl:PIPER+'6249c8a/el/el_GR/rapunzelina/medium/el_GR-rapunzelina-medium.onnx',cacheName:'dgt-pronunciation-piper-greek-medium-v1',label:'Piper Greek medium',note:'Rapunzelina medium (22.05 kHz), a separate model for comparison. Not a verified Koine voice.'},
@@ -16,6 +17,7 @@ const nativeGreek=new Map([['λόγος','lˈoɣos'],['θεός','θeˈos'],['�
 function setGreekControls(){
  const greek=['greek','greekMedium'].includes($('engine').value);
  $('greek-diagnostics').hidden=!greek;
+ const mms=$('engine').value==='mms';$('phoneme-field').hidden=mms;$('mms-note').hidden=!mms;
  $('native-cue').disabled=!nativeGreek.has($('word').value);
  $('original-cue').disabled=!samples.Greek.some(row=>row[0]===$('word').value);
 }
@@ -69,7 +71,7 @@ $('load').onclick=async()=>{
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
 $('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=['greek','greekMedium'].includes($('engine').value),stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
- const original=$('phonemes').value.trim(),input=terminal&&!/[.!?]$/.test(original)?original+'.':original;
+ const mms=engine().kind==='mms',original=(mms?$('word').value:$('phonemes').value).trim(),input=terminal&&!/[.!?]$/.test(original)?original+'.':original;
  request={label:engine().label+(stable?' (lower variation)':'')+(greek?($('legacy-padding').checked?' · extra pad':' · no extra pad'):''),word:$('word').value,phonemes:input};
- worker.postMessage({type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek,initialPad:!greek||$('legacy-padding').checked})};
+ worker.postMessage({type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek||mms,initialPad:!greek||$('legacy-padding').checked})};
 $('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};
