@@ -267,6 +267,7 @@ jobs:
           node pronunciation-lab/test.mjs
           node --check pronunciation-lab/lab.mjs
           node --check pronunciation-lab/engine.js
+          node --check pronunciation-lab/pocket-core.mjs
           node --check pronunciation-lab/sw.js
           mkdir -p pronunciation-lab/runtime
           npm pack onnxruntime-web@1.22.0 --pack-destination "$RUNNER_TEMP" --silent

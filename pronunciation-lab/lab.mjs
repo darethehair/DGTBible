@@ -1,11 +1,12 @@
 import {encodePhonemes,wavBlob} from './phonemes.mjs';
-import {WordAudioCache,audioKey} from './audio-cache.mjs';
+import {WordAudioCache,audioKey,monotonicGreek} from './audio-cache.mjs';
 const $=id=>document.getElementById(id);
 const samples={Greek:[['λόγος','Word','ˈloɣos'],['θεός','God','θeˈos'],['ἀγάπη','Love','aˈɣapi'],['Ἰησοῦς','Jesus','ieˈsus'],['ἐποίησεν','Made','eˈpiisen']],Hebrew:[['בְּרֵאשִׁית','Beginning','bəreˈʃit'],['אֱלֹהִים','God','ʔeloˈhim'],['בָּרָא','Created','baˈraʔ'],['שָׁלוֹם','Peace','ʃaˈlom'],['יִשְׂרָאֵל','Israel','jisraˈʔel']],Aramaic:[['מַלְכָּא','King','malˈka'],['אֱלָהּ','God','ʔeˈlah'],['דִּי','Who / that','di'],['שְׁמַיָּא','Heavens','ʃəmaˈja'],['מַלְכוּ','Kingdom','malˈku']]};
 const HF='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
 const cacheName='dgt-pronunciation-model-v1',modelPath='onnx/model_quantized.onnx';
 const PIPER='https://huggingface.co/rhasspy/piper-voices/resolve/';
 const engines={
+ pocket:{kind:'pocket',base:'https://huggingface.co/justdataplz/pocket-tts-web/resolve/6b4b63629eade4a8fe97304421305ebe1d3e0deb/greek/',cacheName:'dgt-pronunciation-pocket-greek-v1',label:'PocketTTS Greek',note:'Modern Greek PocketTTS, Eleni and Kostas. One shared model (~116 MB plus two small voice files), downloaded on demand. Monotonic spelling is used only for speech. Not a verified historical Koine voice.'},
  mms:{kind:'mms',base:'https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/main/grc/',cacheName:'dgt-pronunciation-mms-grc-v1',label:'MMS Ancient Greek',note:'Meta Ancient Greek MMS, converted to ONNX by Will Wade. Reads Greek spelling directly, not IPA. CC BY-NC 4.0; non-commercial evaluation only. First download is larger than Piper. The upstream revision is not yet pinned.'},
  kokoro:{kind:'kokoro',base:HF,modelPath,cacheName,label:'Kokoro English',note:'English-trained baseline. Natural voice, but not reliable for unfamiliar biblical sounds.'},
  greek:{kind:'piper',modelUrl:PIPER+'217ddc79818708b078d0d14a8fae9608b9d77141/el/el_GR/rapunzelina/low/el_GR-rapunzelina-low.onnx',cacheName:'dgt-pronunciation-piper-greek-v1',label:'Piper Greek',note:'Modern Greek voice (Rapunzelina, 16 kHz); trained on Greek speech, not historical Koine.'},
@@ -30,7 +31,7 @@ const nativeGreek=new Map([['λόγος','lˈoɣos'],['θεός','θeˈos'],['�
 function setGreekControls(){
  const greek=['greek','greekMedium'].includes($('engine').value);
  $('greek-diagnostics').hidden=!greek;
- const mms=$('engine').value==='mms';$('phoneme-field').hidden=mms;$('mms-note').hidden=!mms;
+ const mms=$('engine').value==='mms',pocket=$('engine').value==='pocket';$('phoneme-field').hidden=mms||pocket;$('mms-note').hidden=!mms;$('pocket-note').hidden=!pocket;$('pocket-voice-field').hidden=!pocket;$('speed-field').hidden=pocket;$('pocket-input').textContent=monotonicGreek($('word').value.trim());
  $('native-cue').disabled=!nativeGreek.has($('word').value);
  $('original-cue').disabled=!samples.Greek.some(row=>row[0]===$('word').value);
 }
@@ -67,7 +68,7 @@ function language(name){
 }
 for(const name of Object.keys(samples)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>language(name);$('languages').append(b)}language('Greek');
 $('speed').oninput=()=>{$('rate').textContent=Number($('speed').value).toFixed(2)};
-function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value}
+function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('pocket-voice').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value}
 function status(s){$('status').textContent=s}
 async function shell(){
  if(!('serviceWorker' in navigator)){ $('offline').textContent='Offline shell unavailable in this browser.';return;}
@@ -90,9 +91,10 @@ $('load').onclick=async()=>{
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
 $('speak').onclick=async()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=['greek','greekMedium'].includes($('engine').value),stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
- const mms=engine().kind==='mms',original=(mms?$('word').value:$('phonemes').value).trim(),input=terminal&&!/[.!?]$/.test(original)?original+'.':original;
- request={label:engine().label+(stable?' (lower variation)':'')+(greek?($('legacy-padding').checked?' · extra pad':' · no extra pad'):''),word:$('word').value,phonemes:input};
- const options={type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek||mms,initialPad:!greek||$('legacy-padding').checked};
+ const mms=engine().kind==='mms',pocket=engine().kind==='pocket',original=(pocket?monotonicGreek($('word').value):mms?$('word').value:$('phonemes').value).trim(),input=(terminal||pocket)&&!/[.!?]$/.test(original)?original+'.':original;
+ if(pocket&&!/^[\p{Script=Greek}\p{M}]+[.]?$/u.test(input)){setBusy(false);$('result').textContent='Enter one Greek word.';return;}
+ request={label:engine().label+(pocket?' · '+$('pocket-voice').value:'')+(stable?' (lower variation)':'')+(greek?($('legacy-padding').checked?' · extra pad':' · no extra pad'):''),word:$('word').value,phonemes:input};
+ const options={type:'speak',phonemes:input,speed:pocket?1:Number($('speed').value),stable,guard:greek||mms||pocket,initialPad:!greek||$('legacy-padding').checked,...(pocket?{voice:$('pocket-voice').value}:{})};
  request.cache=$('remember-audio').checked;request.key=audioKey(engine(),options);
  if(request.cache&&wordCache){try{const hit=await wordCache.get(request.key);if(hit){showClip(hit,'Cached recording','No synthesis required');void usage();return;}}catch{}}
  worker.postMessage(options)};

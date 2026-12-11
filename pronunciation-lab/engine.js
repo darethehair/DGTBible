@@ -1,3 +1,4 @@
+let pocketEngine;
 let session,vocab,voice,encode,encodePiper,parseMmsTokens,encodeMms,config,kind,rate=24000;
 const report=text=>postMessage({type:'status',text});
 async function asset(cache,url){
@@ -14,6 +15,16 @@ onmessage=async e=>{
    ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL('./runtime/',self.location.href).href;
    const cache=await caches.open(m.cacheName);
    let model;
+   if(kind==='pocket'){
+    const {openPocket}=await import('./pocket-core.mjs');
+    const get=async name=>new Uint8Array(await asset(cache,m.base+name));
+    pocketEngine=await openPocket(ort,get);
+    if(pocketEngine.meta.language!=='greek'||pocketEngine.sr!==24000)throw Error('Unexpected PocketTTS Greek bundle');
+    report('Loading Eleni and Kostas voice states…');
+    await pocketEngine.voice('eleni');await pocketEngine.voice('kostas');
+    postMessage({type:'ready',text:'Greek PocketTTS ready · both speakers loaded · WASM CPU'});
+    return;
+   }
    if(kind==='kokoro'){
     const t=await asset(cache,m.base+'tokenizer.json');vocab=JSON.parse(new TextDecoder().decode(t)).model.vocab;
     voice=new Float32Array(await asset(cache,m.base+'voices/af_heart.bin'));
@@ -34,6 +45,16 @@ onmessage=async e=>{
    if(required.some(name=>!session.inputNames.includes(name)))throw Error('Unexpected model inputs: '+session.inputNames.join(', '));
    postMessage({type:'ready',text:'Neural model ready · cached locally · WASM CPU'});
   }else if(m.type==='speak'){
+   if(kind==='pocket'){
+    if(!pocketEngine)throw Error('Load PocketTTS first.');
+    if(!['eleni','kostas'].includes(m.voice))throw Error('Unknown Greek speaker');
+    const start=performance.now();
+    const {samples,sr}=await pocketEngine.synth(m.phonemes,m.voice);
+    if(!samples.length||!samples.every(Number.isFinite)||!samples.some(x=>Math.abs(x)>1e-5))throw Error('Invalid or silent PocketTTS audio.');
+    if(samples.length/sr>Math.max(3,Array.from(m.phonemes).length*.35))throw Error('Unusually long Greek recording; possible repetition. Try again with audio cache disabled.');
+    postMessage({type:'audio',samples:samples.buffer,rate:sr,ms:performance.now()-start},[samples.buffer]);
+    return;
+   }
    if(!session)throw Error('Load voice first.');
    const start=performance.now();
    let feeds;
