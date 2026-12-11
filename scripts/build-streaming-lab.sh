@@ -9,6 +9,10 @@ git -C "$work/upstream" fetch --depth=1 origin 9860fc0fe0ee5ffb13a4bae2fb99e9bd9
 git -C "$work/upstream" checkout -q --detach FETCH_HEAD
 test "$(git -C "$work/upstream" rev-parse HEAD)" = 9860fc0fe0ee5ffb13a4bae2fb99e9bd913acbe5
 cd "$work/upstream/packages/pocket-tts-onnx"
+# Browser-only deployment: the optional native Node binding can fail to install.
+# Compile the unused Node entry against the same web runtime in this temporary
+# checkout, so the browser bundle does not depend on native Node binaries.
+cp src/ort.web.ts src/ort.node.ts
 npm ci --no-audit --no-fund
 cd "$work/upstream/web"
 npm ci --no-audit --no-fund
