@@ -1,7 +1,7 @@
-const C='dgt-pronunciation-shell-v2',base=self.registration.scope;
+const C='dgt-pronunciation-shell-v3',base=self.registration.scope;
 const core=['index.html','lab.mjs','phonemes.mjs','engine.js','README.md'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(core.map(p=>new URL(p,base)))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('dgt-pronunciation-shell-')&&k!==C)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);if(e.request.method!=='GET'||!u.href.startsWith(base))return;
  const canonical=new URL(u.pathname,u.origin).href;

@@ -3,7 +3,29 @@ const $=id=>document.getElementById(id);
 const samples={Greek:[['λόγος','Word','ˈloɣos'],['θεός','God','θeˈos'],['ἀγάπη','Love','aˈɣapi'],['Ἰησοῦς','Jesus','ieˈsus'],['ἐποίησεν','Made','eˈpiisen']],Hebrew:[['בְּרֵאשִׁית','Beginning','bəreˈʃit'],['אֱלֹהִים','God','ʔeloˈhim'],['בָּרָא','Created','baˈraʔ'],['שָׁלוֹם','Peace','ʃaˈlom'],['יִשְׂרָאֵל','Israel','jisraˈʔel']],Aramaic:[['מַלְכָּא','King','malˈka'],['אֱלָהּ','God','ʔeˈlah'],['דִּי','Who / that','di'],['שְׁמַיָּא','Heavens','ʃəmaˈja'],['מַלְכוּ','Kingdom','malˈku']]};
 const HF='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
 const cacheName='dgt-pronunciation-model-v1',modelPath='onnx/model_quantized.onnx';
-let worker,ready=false,busy=false,audioURL=null;
+const PIPER='https://huggingface.co/rhasspy/piper-voices/resolve/';
+const engines={
+ kokoro:{kind:'kokoro',base:HF,modelPath,cacheName,label:'Kokoro English',note:'English-trained baseline. Natural voice, but not reliable for unfamiliar biblical sounds.'},
+ greek:{kind:'piper',modelUrl:PIPER+'217ddc79818708b078d0d14a8fae9608b9d77141/el/el_GR/rapunzelina/low/el_GR-rapunzelina-low.onnx',cacheName:'dgt-pronunciation-piper-greek-v1',label:'Piper Greek',note:'Modern Greek voice (Rapunzelina, 16 kHz); trained on Greek speech, not historical Koine.'},
+ hebrew:{kind:'piper',modelUrl:PIPER+'04ca88f5685ca5253c701af3687e155b113bd512/he/he_IL/saspeech/medium/he_IL-saspeech-medium.onnx',cacheName:'dgt-pronunciation-piper-hebrew-v1',label:'Piper Hebrew',note:'Modern Hebrew SASPEECH voice (22.05 kHz); personal/non-commercial evaluation only. Aramaic is experimental, not native.'}
+};
+let worker,ready=false,busy=false,audioURL=null,request=null;
+const clips=[];
+function engine(){return engines[$('engine').value]}
+function resetEngine(){worker?.terminate();worker=null;ready=false;setBusy(false);$('progress').hidden=true;$('engine-note').textContent=engine().note;status('Selected voice not loaded.');}
+$('engine').onchange=resetEngine;
+$('engine-note').textContent=engine().note;
+$('clear-clips').onclick=()=>{for(const url of clips.splice(0))URL.revokeObjectURL(url);$('comparison').replaceChildren()};
+function addClip(m){
+ const rate=m.rate||24000,blob=wavBlob(new Float32Array(m.samples),rate);
+ if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(blob);$('audio').src=audioURL;
+ const url=URL.createObjectURL(blob);clips.push(url);
+ const row=document.createElement('div'),label=document.createElement('small'),player=document.createElement('audio');
+ label.textContent=request.label+' · '+request.word+' · '+request.phonemes+' · '+m.ms.toFixed(0)+' ms';
+ player.controls=true;player.src=url;row.append(label,player);$('comparison').append(row);
+ $('result').textContent='Generated in '+m.ms.toFixed(0)+' ms · '+(m.samples.byteLength/4/rate).toFixed(2)+' seconds. No audio sent to a server.';
+ setBusy(false);$('audio').play().catch(()=>{});
+}
 function select(row){$('word').value=row[0];$('phonemes').value=row[2];$('result').textContent='';}
 function language(name){
  for(const b of $('languages').children)b.setAttribute('aria-pressed',String(b.textContent===name));
@@ -13,7 +35,7 @@ function language(name){
 }
 for(const name of Object.keys(samples)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>language(name);$('languages').append(b)}language('Greek');
 $('speed').oninput=()=>{$('rate').textContent=Number($('speed').value).toFixed(2)};
-function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready}
+function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value}
 function status(s){$('status').textContent=s}
 async function shell(){
  if(!('serviceWorker' in navigator)){ $('offline').textContent='Offline shell unavailable in this browser.';return;}
@@ -28,12 +50,12 @@ $('load').onclick=async()=>{
    const m=e.data;
    if(m.type==='status')status(m.text);
    if(m.type==='ready'){ready=true;setBusy(false);$('progress').hidden=true;status(m.text)}
-   if(m.type==='audio'){if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(wavBlob(new Float32Array(m.samples),24000));$('audio').src=audioURL;$('result').textContent='Generated in '+m.ms.toFixed(0)+' ms · '+(m.samples.byteLength/4/24000).toFixed(2)+' seconds. No audio sent to a server.';setBusy(false);$('audio').play().catch(()=>{})}
+   if(m.type==='audio')addClip(m);
    if(m.type==='error'){const wasReady=ready;setBusy(false);$('progress').hidden=true;if(wasReady)$('result').textContent=m.text;else{status(m.text);worker.terminate();worker=null}}
   };
   worker.onerror=e=>{ready=false;setBusy(false);$('progress').hidden=true;status('Engine error: '+e.message);worker?.terminate();worker=null};
-  worker.postMessage({type:'load',base:HF,cacheName,modelPath});
+  worker.postMessage({type:'load',...engine()});
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
-$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';worker.postMessage({type:'speak',phonemes:$('phonemes').value,speed:Number($('speed').value)})};
-$('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(cacheName);status('Voice cache removed. Runtime and lab page retained.')}catch(e){status(e.message)}};
+$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';request={label:engine().label,word:$('word').value,phonemes:$('phonemes').value};worker.postMessage({type:'speak',phonemes:request.phonemes,speed:Number($('speed').value)})};
+$('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};
