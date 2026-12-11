@@ -13,6 +13,10 @@ function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
  const slots=new Map(),missing=new Map(), personalFiles=new Map();
  const personalPrefix='personal:';
  let metadata={}, online=true;
+ const liveFiles=new Map();
+ let liveReady=false;
+ let liveChapter=null,liveChapterKey='';
+ async function loadLive(status){const {greekSpeech}=await import('./live-greek.mjs');await greekSpeech.load(status);}
  let inventoryId,checked=0,refreshing;
  function refresh(force=false){
   if(refreshing)return refreshing;
@@ -65,12 +69,27 @@ function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
   return false;
  }
  async function prepare(id){
+  if(id===LIVE_GREEK.id){
+   if(!liveReady){const index=await loadScriptureIndex();for(const [slug,chapters] of Object.entries(index))chapters.forEach((entry,i)=>{const numbers=Array.isArray(entry)?entry:Array.from({length:entry},(_,j)=>j+1);for(const v of numbers){const key=slug+'/'+(i+1)+'/'+v;liveFiles.set(key,'live:'+key);}});liveReady=true;}
+   return;
+  }
   if(!PERSONAL_ID.test(id))return refresh();
   if(!registry.get(id))throw new Error('This personal narrator is unavailable on this device. Import its audio package to listen.');
   const keys=await registry.keys(id);
   personalFiles.set(id,new Map(keys.map(key=>[key,`${personalPrefix}${id}:${key}`])));
  }
  async function recording(file,controller){
+  if(file.startsWith('live:')){
+   try{
+    const [slug,ch,v]=file.slice(5).split('/'),key=slug+'/'+ch;
+    if(controller.signal.aborted)return {kind:'temporary'};
+    if(liveChapterKey!==key||!liveChapter){const r=await fetch('data/'+slug+'/'+ch.padStart(2,'0')+'.json',{signal:controller.signal});if(!r.ok)throw Error('Greek chapter unavailable');liveChapter=await r.json();liveChapterKey=key;}
+    const text=liveChapter.verses.find(row=>Number(row.v)===Number(v))?.greek;
+    if(!text)throw Error('Greek verse unavailable');
+    const {greekSpeech}=await import('./live-greek.mjs');
+    return {kind:'ready',blob:await greekSpeech.synthesize(text,{signal:controller.signal})};
+   }catch(error){return {kind:'temporary',error:error.message};}
+  }
   if(file.startsWith(personalPrefix)){
    const [,id,key]=file.split(':');
    const record=await registry.recording(id,key).catch(()=>null);
@@ -92,7 +111,7 @@ function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
   finally{cancelTimeout()}
   return {kind:'temporary'};
  }
- return {refresh,prepare,recording,isMissing,files:slot=>personalFiles.get(slot)||slots.get(slot)||new Map(),storage,
+ return {refresh,prepare,recording,isMissing,files:slot=>slot===LIVE_GREEK.id?liveFiles:personalFiles.get(slot)||slots.get(slot)||new Map(),storage,loadLive,
   metadata:file=>metadata[file],online:()=>online};
 
 }
@@ -136,7 +155,7 @@ function createRecordedAudio({books,reader,reference,source,registry}){
   for(const {id,name} of registry.list()){
    const count=source.files(id).size;
    const option=[...narrator.options].find(item=>item.value===id);
-   if(option)option.textContent=count?`${name} · ${count.toLocaleString()} recorded`:name;
+   if(option&&id!==LIVE_GREEK.id)option.textContent=count?`${name} · ${count.toLocaleString()} recorded`:name;
   }
  }
  async function coverage(){
@@ -147,7 +166,8 @@ function createRecordedAudio({books,reader,reference,source,registry}){
    if(tick!==coverageRequest)return;
    const files=source.files(narrator.value);
    const count=selected.filter(verse=>files.has(verse.key)&&!source.isMissing(files.get(verse.key))).length;
-   if(PERSONAL_ID.test(narrator.value))availability.textContent=`${count.toLocaleString()} of ${selected.length.toLocaleString()} verses saved locally`;
+   if(narrator.value===LIVE_GREEK.id)availability.textContent=`${count.toLocaleString()} of ${selected.length.toLocaleString()} verses available for local synthesis · first use downloads the model (~116 MB)`;
+   else if(PERSONAL_ID.test(narrator.value))availability.textContent=`${count.toLocaleString()} of ${selected.length.toLocaleString()} verses saved locally`;
    else if(!source.online()||!navigator.onLine){
     const local=await source.storage.entries().catch(()=>new Map());
     if(tick!==coverageRequest)return;
@@ -286,9 +306,14 @@ function createRecordedAudio({books,reader,reference,source,registry}){
    session.position=i;
    message=`Loading ${verse.label}…`;
    render();
-   retain(session,[verse.file,next?.file]);
+   const upcoming=session.queue.slice(i+1,i+(session.live?4:2));
+   retain(session,[verse.file,...upcoming.map(v=>v.file)]);
    const wasPrefetch=session.prefetched.delete(verse.file)&&session.downloads.has(verse.file);
-   let clip=await download(session,verse);
+   const currentDownload=download(session,verse);
+   if(session.live)for(const upcomingVerse of upcoming){session.prefetched.add(upcomingVerse.file);void download(session,upcomingVerse);}
+   let clip=await currentDownload;
+   // Buffer the next verse before initial live playback; later lookahead overlaps playback.
+   if(session.live&&!session.played&&next&&clip.kind==='ready')await download(session,next);
    if(run!==session||session.turn!==turn)return;
    // A failed look-ahead is retried once when the verse actually becomes due.
    if(clip.kind==='temporary'&&wasPrefetch){
@@ -297,7 +322,7 @@ function createRecordedAudio({books,reader,reference,source,registry}){
    }
    if(clip.kind==='missing'){session.missing.set(verse.key,verse);continue}
    if(clip.kind==='offline'){session.offline.set(verse.key,verse);continue}
-   if(clip.kind==='temporary'){session.failed.set(verse.key,verse);continue}
+   if(clip.kind==='temporary'){session.failed.set(verse.key,verse);if(session.live){dispose();mode='idle';message=clip.error||'Greek synthesis failed. Retry to continue.';retry=()=>start(session.queue.slice(i));render();return}continue}
    session.failed.delete(verse.key);
    current=verse;
    clipUrl=URL.createObjectURL(clip.blob);
@@ -328,7 +353,9 @@ function createRecordedAudio({books,reader,reference,source,registry}){
    if(tick!==request)return;
    const selection=explicit??expandScriptureSelection(parsed,index,books);
    const files=source.files(narrator.value),queue=[],missing=new Map(),offline=new Map();
-   const local=!navigator.onLine&&!PERSONAL_ID.test(narrator.value)?await source.storage.entries().catch(()=>new Map()):null;
+   const live=narrator.value===LIVE_GREEK.id;
+   if(live){message='Loading Greek speech model…';render();await source.loadLive(text=>{if(tick===request){message=text;render()}});if(tick!==request)return;}
+   const local=!live&&!navigator.onLine&&!PERSONAL_ID.test(narrator.value)?await source.storage.entries().catch(()=>new Map()):null;
    if(tick!==request)return;
    for(const verse of selection){
     const file=files.get(verse.key);
@@ -336,7 +363,7 @@ function createRecordedAudio({books,reader,reference,source,registry}){
     else if(file&&!source.isMissing(file))queue.push({...verse,file});
     else missing.set(verse.key,verse);
    }
-   run={queue,missing,offline,failed:new Map(),downloads:new Map(),prefetched:new Set(),position:0,turn:0,played:false,assignment:sessionAssignment};
+   run={queue,missing,offline,live,failed:new Map(),downloads:new Map(),prefetched:new Set(),position:0,turn:0,played:false,assignment:sessionAssignment};
    void coverage();
    if(!queue.length){finish(run);return}
    await advance(0);

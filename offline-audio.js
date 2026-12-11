@@ -257,7 +257,7 @@ function createOfflineAudioManager({source,books,reference,assignmentKeys}) {
   else await action();
  }
  slot.replaceChildren(...HOSTED_NARRATORS.map(({id,name,speaker})=>new Option(speaker?`${name} · ${speaker}`:name,id)));
- slot.value=localStorage.getItem('dgt-audio-narrator')||'02';
+ slot.value=HOSTED_NARRATORS.some(n=>n.id===localStorage.getItem('dgt-audio-narrator'))?localStorage.getItem('dgt-audio-narrator'):'02';
  book.replaceChildren(...books.map(({slug,name})=>new Option(name,slug)));
  panel.ontoggle=handle(async()=>{
   if(!panel.open)return;

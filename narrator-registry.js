@@ -1,7 +1,8 @@
 const AUDIO_CORPUS='DGT-NT';
 const AUDIO_CORPUS_VERSION='v0.93-reviewed-nt';
 const PERSONAL_ID=/^personal-[a-z0-9][a-z0-9-]{0,62}$/;
-const AUDIO_FORMATS={opus:{mime:'audio/ogg; codecs="opus"',extension:'opus'}};
+const AUDIO_FORMATS={opus:{mime:'audio/ogg; codecs="opus"',extension:'opus'},wav:{mime:'audio/wav',extension:'wav'}};
+const LIVE_GREEK={id:'live-greek',name:'Greek — live (Kostas, experimental)',origin:'live',layer:'greek',format:'wav'};
 const HOSTED_NARRATORS=[
  {id:'01',name:'English male',speaker:'Paul',layer:'dgt'},
  {id:'02',name:'English female',speaker:'Anna',layer:'dgt'},
@@ -34,8 +35,8 @@ function createNarratorRegistry(){
   });
  }
  const range=id=>IDBKeyRange.bound([id],[id,[]]);
- const list=()=>[...HOSTED_NARRATORS,...personal.values()];
- const get=id=>personal.get(id)||HOSTED_NARRATORS.find(item=>item.id===id);
+ const list=()=>[...HOSTED_NARRATORS,LIVE_GREEK,...personal.values()];
+ const get=id=>personal.get(id)||(id===LIVE_GREEK.id?LIVE_GREEK:HOSTED_NARRATORS.find(item=>item.id===id));
  const keys=async id=>(await transaction(['recordings'],'readonly',tx=>
   tx.objectStore('recordings').getAllKeys(range(id)))).map(([,key])=>key);
  const recording=(id,key)=>transaction(['recordings'],'readonly',tx=>tx.objectStore('recordings').get([id,key]));
