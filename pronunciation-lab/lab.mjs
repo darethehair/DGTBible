@@ -1,6 +1,8 @@
 import {encodePhonemes,wavBlob} from './phonemes.mjs';
 import {WordAudioCache,audioKey,monotonicGreek} from './audio-cache.mjs';
 import {verseSamples,greekVerseInput,verseMetrics} from './verses.mjs';
+import {chapterSamples} from './chapter-samples.mjs';
+import {ChapterPlayer} from './chapter-player.mjs';
 const $=id=>document.getElementById(id);
 const samples={Greek:[['λόγος','Word','ˈloɣos'],['θεός','God','θeˈos'],['ἀγάπη','Love','aˈɣapi'],['Ἰησοῦς','Jesus','ieˈsus'],['ἐποίησεν','Made','eˈpiisen']],Hebrew:[['בְּרֵאשִׁית','Beginning','bəreˈʃit'],['אֱלֹהִים','God','ʔeloˈhim'],['בָּרָא','Created','baˈraʔ'],['שָׁלוֹם','Peace','ʃaˈlom'],['יִשְׂרָאֵל','Israel','jisraˈʔel']],Aramaic:[['מַלְכָּא','King','malˈka'],['אֱלָהּ','God','ʔeˈlah'],['דִּי','Who / that','di'],['שְׁמַיָּא','Heavens','ʃəmaˈja'],['מַלְכוּ','Kingdom','malˈku']]};
 const HF='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
@@ -41,7 +43,7 @@ $('original-cue').onclick=()=>{const row=samples.Greek.find(row=>row[0]===$('wor
 $('word').oninput=setGreekControls;
 function engine(){return engines[$('engine').value]}
 function resetEngine(){worker?.terminate();worker=null;ready=false;setBusy(false);$('progress').hidden=true;$('engine-note').textContent=engine().note;status('Selected voice not loaded.');setGreekControls();}
-$('engine').onchange=()=>{resetEngine();syncVerse()};
+$('engine').onchange=()=>{resetEngine();syncVerse();syncChapter()};
 $('engine-note').textContent=engine().note;
 $('clear-clips').onclick=()=>{for(const url of clips.splice(0))URL.revokeObjectURL(url);$('comparison').replaceChildren()};
 async function addClip(m){
@@ -79,7 +81,7 @@ function language(name){
 }
 for(const name of Object.keys(samples)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>language(name);$('languages').append(b)}language('Greek');
 $('speed').oninput=()=>{$('rate').textContent=Number($('speed').value).toFixed(2)};
-function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('pocket-voice').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value;$('speak-verse').disabled=value||!ready||!verseSamples[$('engine').value];$('verse-sample').disabled=value;$('verse-text').disabled=value;$('verse-cue').disabled=value;}
+function setBusy(value){busy=value;$('load').disabled=value||ready;$('clear').disabled=value;$('speak').disabled=value||!ready;$('engine').disabled=value;$('pocket-voice').disabled=value;$('remember-audio').disabled=value;$('audio-limit').disabled=value;$('clear-audio').disabled=value;$('speak-verse').disabled=value||!ready||!verseSamples[$('engine').value];$('verse-sample').disabled=value;$('verse-text').disabled=value;$('verse-cue').disabled=value;$('speed').disabled=value;$('chapter-start').disabled=value||!ready||!chapterSamples[$('engine').value];}
 function status(s){$('status').textContent=s}
 async function shell(){
  if(!('serviceWorker' in navigator)){ $('offline').textContent='Offline shell unavailable in this browser.';return;}
@@ -94,10 +96,10 @@ $('load').onclick=async()=>{
    const m=e.data;
    if(m.type==='status')status(m.text);
    if(m.type==='ready'){ready=true;setBusy(false);$('progress').hidden=true;status(m.text)}
-   if(m.type==='audio')addClip(m);
-   if(m.type==='error'){const wasReady=ready;setBusy(false);$('progress').hidden=true;if(wasReady)$(request?.mode==='verse'?'verse-result':'result').textContent=m.text;else{status(m.text);worker.terminate();worker=null}}
+   if(m.type==='audio'){if(request?.mode==='chapter')chapter.accept(m);else addClip(m);}
+   if(m.type==='error'){if(request?.mode==='chapter'&&chapter.inflight!==null){chapter.reject(m.text);return;}const wasReady=ready;setBusy(false);$('progress').hidden=true;if(wasReady)$(request?.mode==='verse'?'verse-result':'result').textContent=m.text;else{status(m.text);worker.terminate();worker=null}}
   };
-  worker.onerror=e=>{ready=false;setBusy(false);$('progress').hidden=true;status('Engine error: '+e.message);worker?.terminate();worker=null};
+  worker.onerror=e=>{ready=false;if(request?.mode==='chapter'&&chapter.inflight!==null)chapter.reject(e.message);else if(chapter.active)chapter.stop();setBusy(false);$('progress').hidden=true;status('Engine error: '+e.message);worker?.terminate();worker=null};
   worker.postMessage({type:'load',...engine()});
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
@@ -156,4 +158,44 @@ $('speak-verse').onclick=()=>{
  }catch(e){$('verse-result').textContent=e.message;setBusy(false)}
 };
 syncVerse();
+function syncChapter(){
+ const data=chapterSamples[$('engine').value];
+ $('chapter-fields').hidden=!data;$('chapter-unavailable').hidden=!!data;
+ if(!data)return;
+ $('chapter-title').textContent=data.title;
+ $('chapter-rows').replaceChildren();
+ for(const v of data.rows){
+  const row=document.createElement('div'),label=document.createElement('small'),text=document.createElement('span');
+  label.textContent=v.ref;text.textContent=v.text;text.dir='auto';row.append(label,text);$('chapter-rows').append(row);
+ }
+ $('chapter-status').textContent=ready?'Ready to narrate.':'Load the voice first.';
+ $('chapter-metrics').textContent='';
+}
+const chapter=new ChapterPlayer({
+ send:(row,options)=>{
+  const input=options.pocket?greekVerseInput(row.text):row.cue;
+  if(!input)throw Error('Missing prepared phonetic cue for '+row.ref);
+  worker.postMessage({type:'speak',verse:true,phonemes:input,speed:options.speed,stable:false,initialPad:true,guard:true,...(options.pocket?{voice:options.voice}:{})});
+ },
+ idle:()=>{request=null;setBusy(false)},
+ update:s=>{
+  $('chapter-status').textContent=s.phase+' · '+s.buffered+' upcoming ready'+(s.inflight!==null?' · generating verse '+(s.inflight+1):'');
+  $('chapter-metrics').textContent='Played '+s.played+' / '+s.length+' · skipped '+s.skipped+' · generated '+s.generated+'\\nStartup '+(s.startup===null?'—':s.startup.toFixed(2)+' s')+' · synthesis '+(s.genMs/1000).toFixed(2)+' s · '+(s.genMs?s.audioSec/(s.genMs/1000):0).toFixed(2)+'× real-time\\nPlayback gaps '+s.gaps+' · '+s.gapSec.toFixed(3)+' s total';
+  $('chapter-pause').disabled=!s.active;$('chapter-pause').textContent=s.paused?'Resume':'Pause';
+  $('chapter-next').disabled=!s.active;$('chapter-stop').disabled=!s.active;
+  [...$('chapter-rows').children].forEach((el,i)=>el.setAttribute('aria-current',String(s.active&&i===s.index)));
+ }
+});
+$('chapter-start').onclick=()=>{
+ if(!ready||busy)return;
+ const data=chapterSamples[$('engine').value];if(!data)return;
+ for(const audio of document.querySelectorAll('audio'))audio.pause();
+ request={mode:'chapter'};setBusy(true);
+ const pocket=engine().kind==='pocket';
+ void chapter.start(data.rows,{pocket,voice:$('pocket-voice').value,speed:pocket?1:Number($('speed').value)});
+};
+$('chapter-pause').onclick=()=>void chapter.toggle();
+$('chapter-next').onclick=()=>chapter.skip();
+$('chapter-stop').onclick=()=>chapter.stop();
+syncChapter();
 $('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};

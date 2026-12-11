@@ -62,11 +62,25 @@ const {firefox} = require('playwright');
   }
   await page.locator('#pocket-voice').selectOption('kostas');
   await verse(1,24000);
+  await page.locator('#chapter-start').click();
+  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.includes('Playing 1 John 1:1'),{},{timeout:180000});
+  await page.locator('#chapter-pause').click();
+  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.includes('Paused'));
+  await page.locator('#chapter-pause').click();
+  await page.locator('#chapter-next').click();
+  await page.waitForFunction(()=>document.querySelector('#chapter-rows [aria-current=true] small')?.textContent==='1 John 1:2');
+  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.startsWith('Completed'),{},{timeout:300000});
+  console.log('Greek chapter',await page.locator('#chapter-metrics').innerText());
+  assert.match(await page.locator('#chapter-metrics').innerText(),/Played 9 \/ 10 · skipped 1/);
   await context.setOffline(false);
   await page.locator('#engine').selectOption('hebrew');
   await page.locator('#load').click();
   try{await page.waitForFunction(()=>!document.querySelector('#speak-verse').disabled,{},{timeout:240000});}catch(e){throw Error('Hebrew load failed: '+await page.locator('#status').innerText());}
   await verse(1,22050);
+  await page.locator('#chapter-start').click();
+  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.startsWith('Completed'),{},{timeout:180000});
+  console.log('Hebrew excerpt',await page.locator('#chapter-metrics').innerText());
+  assert.match(await page.locator('#chapter-metrics').innerText(),/Played 4 \/ 4 · skipped 0/);
   await page.locator('#verse-text').fill('אוֹר');
   assert.equal(await page.locator('#verse-cue').inputValue(),'');
   console.log('PASS: Firefox words, two speakers, persistent cache, offline Greek reload and verse synthesis, Hebrew verse synthesis, uncached timing.');

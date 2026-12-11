@@ -44,3 +44,16 @@ const longCue='l'.repeat(101);
 assert.throws(()=>encodePiper(longCue,piper),/1–100/);
 assert.equal(encodePiper(longCue,piper,true,400).length,205);
 console.log('Full-verse normalization, bounded Piper input and real-time metrics passed');
+
+import {nextGeneration,LOOKAHEAD} from './chapter-player.mjs';
+import {chapterSamples} from './chapter-samples.mjs';
+assert.equal(LOOKAHEAD,3);
+assert.equal(nextGeneration(0,10,new Map(),null),0);
+assert.equal(nextGeneration(0,10,new Map([[0,true],[1,true]]),null),2);
+assert.equal(nextGeneration(0,10,new Map([[0,true],[1,true],[2,true],[3,true]]),null),null);
+assert.equal(nextGeneration(2,10,new Map(),1),null);
+assert.equal(nextGeneration(9,10,new Map([[9,true]]),null),null);
+assert.equal(chapterSamples.pocket.rows.length,10);
+assert.equal(chapterSamples.hebrew.rows.length,4);
+for(const v of chapterSamples.pocket.rows)assert.ok(greekVerseInput(v.text));
+console.log('Chapter samples and bounded generation planner passed');
