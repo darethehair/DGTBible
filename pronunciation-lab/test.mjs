@@ -6,6 +6,7 @@ const b=await wavBlob(Float32Array.of(.25,-.25),24000).arrayBuffer();
 assert.equal(b.byteLength,48);assert.equal(new DataView(b).getUint32(24,true),24000);
 const eos=String.fromCharCode(36),piper={'^':[1],'_':[0],[eos]:[2],'ˈ':[120],l:[24],o:[27]};
 assert.deepEqual(encodePiper('ˈlo',piper),[1,0,120,0,24,0,27,0,2]);
+assert.deepEqual(encodePiper('ˈlo',piper,false),[1,120,0,24,0,27,0,2]);
 assert.throws(()=>encodePiper('ħ',piper),/Unsupported symbols/);
 assert.throws(()=>encodePiper('^',piper),/Unsupported symbols/);
 assert.throws(()=>encodePiper(eos,piper),/Unsupported symbols/);

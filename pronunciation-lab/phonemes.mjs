@@ -5,7 +5,7 @@ export function encodePhonemes(text,vocab){
  if(unknown.length)throw Error('Unsupported symbols: '+unknown.join(' ')+'. Edit the phonemes; no silent substitution.');
  return [0,...chars.map(c=>vocab[c]),0];
 }
-export function encodePiper(text,map){
+export function encodePiper(text,map,initialPad=true){
  const chars=Array.from(String(text).trim().normalize('NFD'));
  if(!chars.length||chars.length>100)throw Error('Enter 1–100 phoneme symbols.');
  const eos=String.fromCharCode(36),reserved=['_','^',eos];
@@ -13,7 +13,7 @@ export function encodePiper(text,map){
  const missing=[...new Set(chars.filter(c=>!idsFor(c)||reserved.includes(c)))];
  if(missing.length)throw Error('Unsupported symbols: '+missing.join(' ')+'. Edit the phonemes; no silent substitution.');
  for(const c of reserved)if(!idsFor(c))throw Error('Invalid Piper vocabulary.');
- const ids=[...map['^'],...map['_']];
+ const ids=[...map['^']];if(initialPad)ids.push(...map['_']);
  for(const c of chars)ids.push(...map[c],...map['_']);
  ids.push(...map[eos]);return ids;
 }

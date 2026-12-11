@@ -6,3 +6,6 @@ Kokoro retained; Piper Greek Rapunzelina (63.1 MB, 16 kHz, Greek dataset CC0) at
 
 ## v0.4 Greek diagnostic
 The previous Greek voice sometimes produced runaway/repeated speech in the user's listening tests. Greek-only controls compare experimental phonemes with sample cues emitted by local eSpeak 1.48.15 using -v el --ipa=3 (modern Greek, no historical certification); optional terminal period, lower noise_scale=0.2 and noise_w=0.15, and a heuristic output-duration rejection guard. These are diagnostic mitigations, not a proven model fix. Hebrew and Kokoro inference defaults are unchanged. Long outputs are rejected, not clipped. The duration check runs after inference and cannot limit its memory usage.
+
+## v0.5
+Greek-only A/B test: original Piper Python runtime phonemes_to_ids prepends BOS without an extra PAD; compare against v0.4 encoding via Extra initial pad. Hebrew unchanged. Optional Rapunzelina medium (63 MB, 22050 Hz) from upstream revision 6249c8a; both Greek models are experimental. No claim that the initial PAD caused the reported added syllable. Compare the same native cue at identical speed and variation settings. https://github.com/rhasspy/piper/blob/master/src/python_run/piper/voice.py

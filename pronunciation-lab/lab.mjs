@@ -7,13 +7,14 @@ const PIPER='https://huggingface.co/rhasspy/piper-voices/resolve/';
 const engines={
  kokoro:{kind:'kokoro',base:HF,modelPath,cacheName,label:'Kokoro English',note:'English-trained baseline. Natural voice, but not reliable for unfamiliar biblical sounds.'},
  greek:{kind:'piper',modelUrl:PIPER+'217ddc79818708b078d0d14a8fae9608b9d77141/el/el_GR/rapunzelina/low/el_GR-rapunzelina-low.onnx',cacheName:'dgt-pronunciation-piper-greek-v1',label:'Piper Greek',note:'Modern Greek voice (Rapunzelina, 16 kHz); trained on Greek speech, not historical Koine.'},
+ greekMedium:{kind:'piper',modelUrl:PIPER+'6249c8a/el/el_GR/rapunzelina/medium/el_GR-rapunzelina-medium.onnx',cacheName:'dgt-pronunciation-piper-greek-medium-v1',label:'Piper Greek medium',note:'Rapunzelina medium (22.05 kHz), a separate model for comparison. Not a verified Koine voice.'},
  hebrew:{kind:'piper',modelUrl:PIPER+'04ca88f5685ca5253c701af3687e155b113bd512/he/he_IL/saspeech/medium/he_IL-saspeech-medium.onnx',cacheName:'dgt-pronunciation-piper-hebrew-v1',label:'Piper Hebrew',note:'Modern Hebrew SASPEECH voice (22.05 kHz); personal/non-commercial evaluation only. Aramaic is experimental, not native.'}
 };
 let worker,ready=false,busy=false,audioURL=null,request=null;
 const clips=[];
 const nativeGreek=new Map([['λόγος','lˈoɣos'],['θεός','θeˈos'],['ἀγάπη','aɣˈapi'],['Ἰησοῦς','ˌiisˈus'],['ἐποίησεν','epˈiisˌen']]);
 function setGreekControls(){
- const greek=$('engine').value==='greek';
+ const greek=['greek','greekMedium'].includes($('engine').value);
  $('greek-diagnostics').hidden=!greek;
  $('native-cue').disabled=!nativeGreek.has($('word').value);
  $('original-cue').disabled=!samples.Greek.some(row=>row[0]===$('word').value);
@@ -67,8 +68,8 @@ $('load').onclick=async()=>{
   worker.postMessage({type:'load',...engine()});
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
-$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=$('engine').value==='greek',stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
+$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=['greek','greekMedium'].includes($('engine').value),stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
  const original=$('phonemes').value.trim(),input=terminal&&!/[.!?]$/.test(original)?original+'.':original;
- request={label:engine().label+(stable?' (lower variation)':''),word:$('word').value,phonemes:input};
- worker.postMessage({type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek})};
+ request={label:engine().label+(stable?' (lower variation)':'')+(greek?($('legacy-padding').checked?' · extra pad':' · no extra pad'):''),word:$('word').value,phonemes:input};
+ worker.postMessage({type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek,initialPad:!greek||$('legacy-padding').checked})};
 $('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};

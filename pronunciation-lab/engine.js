@@ -37,7 +37,7 @@ onmessage=async e=>{
     if((n+1)*256>voice.length)throw Error('Voice style length out of range.');
     feeds={input_ids:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),style:new ort.Tensor('float32',voice.slice(n*256,(n+1)*256),[1,256]),speed:new ort.Tensor('float32',Float32Array.of(m.speed),[1])};
    }else{
-    const ids=encodePiper(m.phonemes,config.phoneme_id_map),inf=config.inference||{};
+    const ids=encodePiper(m.phonemes,config.phoneme_id_map,m.initialPad!==false),inf=config.inference||{};
     feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),scales:new ort.Tensor('float32',Float32Array.of(m.stable?0.2:(inf.noise_scale??.667),(inf.length_scale??1)/m.speed,m.stable?0.15:(inf.noise_w??.8)),[3])};
     if(session.inputNames.includes('sid'))feeds.sid=new ort.Tensor('int64',BigInt64Array.of(0n),[1]);
    }
