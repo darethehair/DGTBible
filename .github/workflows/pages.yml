@@ -260,6 +260,17 @@ jobs:
         run: python scripts/build-sinaiticus-index.py
       - name: Verify NT manuscript index
         run: python scripts/build-sinaiticus-index.py --verify
+      - name: Package standalone neural pronunciation experiment
+        run: |
+          node pronunciation-lab/test.mjs
+          node --check pronunciation-lab/lab.mjs
+          node --check pronunciation-lab/engine.js
+          node --check pronunciation-lab/sw.js
+          mkdir -p pronunciation-lab/runtime
+          npm pack onnxruntime-web@1.22.0 --pack-destination "$RUNNER_TEMP" --silent
+          tar -xzf "$RUNNER_TEMP/onnxruntime-web-1.22.0.tgz" -C "$RUNNER_TEMP" package/dist/ort.wasm.min.js package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm package/LICENSE
+          cp "$RUNNER_TEMP"/package/dist/ort.wasm.min.js "$RUNNER_TEMP"/package/dist/ort-wasm-simd-threaded.* pronunciation-lab/runtime/
+          cp "$RUNNER_TEMP"/package/LICENSE pronunciation-lab/runtime/LICENSE
       - uses: actions/configure-pages@v5
       - name: Verify protected data immediately before artifact upload
         run: python "$RUNNER_TEMP/check-reviewed-baseline.py" --root "$GITHUB_WORKSPACE"
