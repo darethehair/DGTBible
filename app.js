@@ -1,4 +1,4 @@
-const APP_VERSION='v0.155';
+const APP_VERSION='v0.156';
 
 (function initTypography(){
  const families={gentium:'"Gentium Plus","Gentium Book Plus","Noto Serif",Georgia,serif',sbl:'"SBL Greek","Noto Serif",Georgia,serif',noto:'"Noto Serif",Georgia,serif',georgia:'Georgia,"Noto Serif",serif',times:'"Times New Roman","Liberation Serif","Noto Serif",serif',sans:'"Noto Sans",Arial,system-ui,sans-serif',mono:'"DejaVu Sans Mono",monospace',atkinson:'"Atkinson Hyperlegible",system-ui,sans-serif'};
@@ -115,6 +115,9 @@ $('placesScope').onchange=renderPlaces;
 let manuscriptModule=null,manuscriptViewer=null,manuscriptTicket=0,manuscriptKey='';
 const manuscriptToggle=$('showManuscript'),manuscriptPanel=$('manuscriptPanel'),manuscriptContent=$('manuscriptContent');
 if(manuscriptToggle)manuscriptToggle.checked=false;
+const rangeManuscriptToggle=$('showRangeManuscript'),rangeManuscriptPanel=$('rangeManuscriptPanel'),rangeManuscriptContent=$('rangeManuscriptContent');
+if(rangeManuscriptToggle)rangeManuscriptToggle.checked=false;
+let rangeManuscriptViewer=null,rangeManuscriptTicket=0,rangeManuscriptKey='';
 function clearStudyManuscript(){
  manuscriptTicket++;manuscriptKey='';manuscriptViewer?.clear();
  if(manuscriptPanel)manuscriptPanel.hidden=true;
@@ -138,8 +141,34 @@ async function refreshStudyManuscript(){
   if(ticket===manuscriptTicket){manuscriptContent.textContent='Manuscript unavailable. Bible text remains available.';manuscriptKey='';console.warn('Manuscript:',e)}
  }
 }
-manuscriptToggle?.addEventListener('change',()=>void refreshStudyManuscript());
-window.addEventListener('online',()=>{manuscriptKey='';void refreshStudyManuscript()});
+function clearRangeManuscript(){
+ rangeManuscriptTicket++;rangeManuscriptKey='';rangeManuscriptViewer?.clear();
+ if(rangeManuscriptPanel)rangeManuscriptPanel.hidden=true;
+ rangeManuscriptContent?.replaceChildren();
+}
+async function refreshRangeManuscript(){
+ if(!rangeManuscriptToggle||!rangeManuscriptPanel||!rangeManuscriptContent)return;
+ if(!rangeManuscriptToggle.checked||state.mode!=='range'||!rangeRows.length){clearRangeManuscript();return;}
+ const refs=rangeRows.map(({ref})=>({slug:ref.slug,chapter:ref.chapter,verse:ref.verse,label:ref.label}));
+ const key=JSON.stringify(refs);
+ if(key===rangeManuscriptKey&&!rangeManuscriptPanel.hidden)return;
+ const ticket=++rangeManuscriptTicket;rangeManuscriptKey=key;
+ rangeManuscriptViewer?.clear();rangeManuscriptPanel.hidden=false;
+ if(refs.length>50){rangeManuscriptContent.textContent='Select at most 50 verses for manuscript passage viewing.';return;}
+ rangeManuscriptContent.textContent='Locating passage manuscript regions…';
+ try{
+  if(!manuscriptModule)manuscriptModule=import('./manuscript-engine/study.mjs').catch(e=>{manuscriptModule=null;throw e});
+  const mod=await manuscriptModule;
+  if(ticket!==rangeManuscriptTicket||!rangeManuscriptToggle.checked||state.mode!=='range')return;
+  if(!rangeManuscriptViewer)rangeManuscriptViewer=mod.mountStudyManuscript(rangeManuscriptContent);
+  await rangeManuscriptViewer.show({refs});
+ }catch(e){
+  if(ticket===rangeManuscriptTicket){rangeManuscriptContent.textContent='Manuscript passage unavailable. Bible text remains available.';rangeManuscriptKey='';console.warn('Manuscript:',e)}
+ }
+}
+manuscriptToggle?.addEventListener('change',()=>{if(rangeManuscriptToggle)rangeManuscriptToggle.checked=manuscriptToggle.checked;void refreshStudyManuscript()});
+rangeManuscriptToggle?.addEventListener('change',()=>{if(manuscriptToggle)manuscriptToggle.checked=rangeManuscriptToggle.checked;void refreshRangeManuscript()});
+window.addEventListener('online',()=>{manuscriptKey='';rangeManuscriptKey='';if(state.mode==='range')void refreshRangeManuscript();else void refreshStudyManuscript()});
 // Shared preference for continuous reading; keep verse elements and audio anchors intact.
 (function initContinuousVerseNumbers(){
  const controls=[...document.querySelectorAll('[data-continuous-verse-numbers]')];
@@ -211,7 +240,7 @@ function setMode(mode,restore=true){
  queueMicrotask(()=>window.refreshDgtGrammar?.());
  const changed=state.mode!==mode;
  if(changed&&state.mode==='range'&&mode!=='range'&&state.data){$('ref').value=refText();rememberLocation();if(location.hash.startsWith('#range='))history.replaceState(null,'',hashRef());}
- state.mode=mode;if(mode!=='study')clearStudyManuscript();localStorage.setItem('dgt-mode',mode==='range'?'study':mode);$('rangeView').hidden=mode!=='range';$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological'||mode==='range';
+ state.mode=mode;if(mode!=='study')clearStudyManuscript();if(mode!=='range')clearRangeManuscript();localStorage.setItem('dgt-mode',mode==='range'?'study':mode);$('rangeView').hidden=mode!=='range';$('studyView').hidden=mode!=='study';$('chapterView').hidden=mode!=='chapter';$('compactView').hidden=mode!=='compact';$('chronologicalView').hidden=mode!=='chronological';$('chapterVerseSelector').hidden=mode==='chronological'||mode==='range';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  if(state.data){if(mode==='range'){renderRange()}else if(mode==='chapter'){renderChapter();requestAnimationFrame(()=>scrollToVerse('v'+state.verse,'.chapter-toolbar'))}else if(mode==='compact'){renderCompact();requestAnimationFrame(()=>scrollToVerse('compact-v'+state.verse,'.compact-toolbar'))}else if(mode==='chronological'){void enterChronological(changed&&restore)}else renderStudy();audioPlayer?.mark();readingDashboard?.mark();if(changed)audioPlayer?.syncPassage()}
 }
@@ -323,6 +352,7 @@ function renderRange(){
   article.onmouseover=activate;article.onfocusin=activate;article.onclick=e=>{if(e.target.closest('[data-range-study],.variant-marker'))return;activate(e)};article.onmouseleave=()=>article.querySelectorAll('.align-token.active').forEach(el=>el.classList.remove('active'));
  }
  queueMicrotask(()=>window.refreshDgtGrammar?.());
+ void refreshRangeManuscript();
 }
 async function openRange(lookup, push=true){
  const generation=++rangeGeneration;

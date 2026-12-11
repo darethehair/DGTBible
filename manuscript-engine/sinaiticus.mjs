@@ -1,4 +1,4 @@
-import {createEngine,result} from './engine.mjs';
+import {createEngine,result,combineSinaiticusPassage} from './engine.mjs';
 import {sinaiticus} from './providers.mjs';
 import {detectInk,fallbackGeometry,calibratedQ802v} from './ink.mjs';
 import {matchGeometry,SOURCE_BLOB} from './precomputed.mjs';
@@ -60,4 +60,16 @@ export async function lookupSinaiticus(ref){
  if(!pages.length)return {status:'unavailable',pages:[],message:'Manuscript location found ('+ids.join(', ')+'), but no photograph is available.',metadata};
  return result(pages,metadata)
 }
-export function createSinaiticusEngine(){return createEngine({sinaiticus:{lookup:lookupSinaiticus}})}
+// Bound simultaneous photograph probes. Reuse the existing book and photo
+// caches rather than fetching and rendering separate full-page images per verse.
+export async function lookupSinaiticusPassage(refs){
+ const items=[];
+ for(let i=0;i<refs.length;i+=4){
+  const batch=await Promise.all(refs.slice(i,i+4).map(async ref=>{
+   try{return {ref,result:await lookupSinaiticus(ref)}}catch{return {ref,result:result([])}}
+  }));
+  items.push(...batch);
+ }
+ return combineSinaiticusPassage(items);
+}
+export function createSinaiticusEngine(){return createEngine({sinaiticus:{lookup:ref=>Array.isArray(ref.refs)?lookupSinaiticusPassage(ref.refs):lookupSinaiticus(ref)}})}

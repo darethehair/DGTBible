@@ -247,3 +247,5 @@ html[data-theme="dark"] .align-token.word-tap-pinned{background:#315d93;color:#f
 
 /* Offline dictionary is distinct from the occurrence-specific gloss. */
 .word-lexicon{border-top:1px solid var(--line);margin-top:.6rem;padding-top:.5rem;font:.875rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}.lexicon-source,.lexicon-note{color:var(--muted);font-size:.78rem}.lexicon-meaning strong{font-size:1rem}.lexicon-definition{margin:.3rem 0 .55rem;padding:.25rem 0;border:0}.lexicon-definition summary{font-size:.83rem;cursor:pointer}.lexicon-definition>div{white-space:pre-wrap;padding:.4rem 0}.word-detail-entry a{color:var(--accent);text-decoration:underline}
+
+.ms-range-card{margin-top:1rem}.ms-range-card .ms-toggle{margin-top:0}.ms-range-card .ms-crop{width:min(100%,620px)}

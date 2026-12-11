@@ -260,6 +260,8 @@ jobs:
         run: python scripts/build-sinaiticus-index.py
       - name: Verify NT manuscript index
         run: python scripts/build-sinaiticus-index.py --verify
+      - name: Test manuscript passage range in browser
+        run: NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-manuscript-range-browser.cjs
       - name: Package standalone neural pronunciation experiment
         run: |
           node pronunciation-lab/test.mjs
