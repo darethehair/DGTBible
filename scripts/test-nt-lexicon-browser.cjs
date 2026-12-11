@@ -2,6 +2,11 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+// Keep the regression tied to the actual release cache, not a duplicated version.
+const expectedCache=readFileSync(join(__dirname,'../sw.js'),'utf8').match(/^const CACHE=['"]([^'"]+)['"];$/m)?.[1];
+assert.match(expectedCache||'',/^dgtbible-v\d+$/,'Service worker cache version missing');
 const base='http://127.0.0.1:8766/';
 (async()=>{
  const browser=await chromium.launch({headless:true});
@@ -31,16 +36,18 @@ const base='http://127.0.0.1:8766/';
   await box.getByRole('button',{name:'Close',exact:true}).click();
   // Ensure service worker completed the new cache, not merely in-memory fetch.
   await page.waitForFunction(async()=>!!navigator.serviceWorker.controller&&!!await caches.match(new URL('nt-lexicon.json',location.href).href)&&!!await caches.match(new URL('concordance-index.json',location.href).href),{},{timeout:90000});
-  const cached=await page.evaluate(async()=>{
+  const cached=await page.evaluate(async expectedCache=>{
    const reg=await navigator.serviceWorker.ready;
-   const cache=await caches.open('dgtbible-v165');
+   const names=await caches.keys();
+   if(!names.includes(expectedCache))throw Error('Expected activated cache '+expectedCache+'; found '+names.join(', '));
+   const cache=await caches.open(expectedCache);
    const result={scope:reg.scope,controller:navigator.serviceWorker.controller?.scriptURL};
    for(const path of ['./','index.html','app.js','concordance.js','concordance-index.json','nt-lexicon.json','data/john/01.json']){
     const response=await cache.match(new URL(path,reg.scope).href);
     result[path]=response?{status:response.status,url:response.url,type:response.type}:null;
    }
    return result;
-  });
+  },expectedCache);
   console.log('Activated service worker cache:',JSON.stringify(cached));
   for(const path of ['./','index.html','app.js','concordance.js','concordance-index.json','nt-lexicon.json','data/john/01.json'])assert.equal(cached[path]?.status,200,'Missing cache asset: '+path);
   const probe=await ctx.newPage();
