@@ -268,9 +268,13 @@ jobs:
           node --check pronunciation-lab/sw.js
           mkdir -p pronunciation-lab/runtime
           npm pack onnxruntime-web@1.22.0 --pack-destination "$RUNNER_TEMP" --silent
-          tar -xzf "$RUNNER_TEMP/onnxruntime-web-1.22.0.tgz" -C "$RUNNER_TEMP" package/dist/ort.wasm.min.js package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm package/LICENSE
+          tar -xzf "$RUNNER_TEMP/onnxruntime-web-1.22.0.tgz" -C "$RUNNER_TEMP" package/dist/ort.wasm.min.js package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm
           cp "$RUNNER_TEMP"/package/dist/ort.wasm.min.js "$RUNNER_TEMP"/package/dist/ort-wasm-simd-threaded.* pronunciation-lab/runtime/
-          cp "$RUNNER_TEMP"/package/LICENSE pronunciation-lab/runtime/LICENSE
+          cp pronunciation-lab/ONNXRUNTIME-LICENSE.txt pronunciation-lab/runtime/LICENSE
+          test -s pronunciation-lab/runtime/ort.wasm.min.js
+          test -s pronunciation-lab/runtime/ort-wasm-simd-threaded.mjs
+          test -s pronunciation-lab/runtime/ort-wasm-simd-threaded.wasm
+          test -s pronunciation-lab/runtime/LICENSE
       - uses: actions/configure-pages@v5
       - name: Verify protected data immediately before artifact upload
         run: python "$RUNNER_TEMP/check-reviewed-baseline.py" --root "$GITHUB_WORKSPACE"
