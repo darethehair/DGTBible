@@ -5,6 +5,8 @@ on:
     paths:
       - 'pronunciation-lab/pocket-browser-smoke.cjs'
       - 'pronunciation-lab/pocket-core.mjs'
+      - 'pronunciation-lab/chapter-player.mjs'
+      - 'pronunciation-lab/chapter-samples.mjs'
       - '.github/workflows/pocket-browser-smoke.yml'
   workflow_dispatch:
 permissions:
@@ -12,7 +14,7 @@ permissions:
 jobs:
   firefox:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +32,15 @@ jobs:
           node --check pronunciation-lab/engine.js
           node --check pronunciation-lab/lab.mjs
           node --check pronunciation-lab/pocket-core.mjs
+      - name: Start virtual PulseAudio output for real browser playback
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
+          pactl load-module module-null-sink sink_name=dgt_test rate=48000
+          pactl set-default-sink dgt_test
+          pactl list short sinks
       - name: Generate words in real Firefox and verify offline reuse
         run: |
           python -m http.server 8765 > "$RUNNER_TEMP/pocket-server.log" 2>&1 &

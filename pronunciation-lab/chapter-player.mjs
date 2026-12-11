@@ -21,7 +21,16 @@ export class ChapterPlayer{
   this.rows=rows;this.options=options;this.index=0;this.queue.clear();this.current=null;this.next=null;this.inflight=null;this.paused=false;this.active=true;this.phase='Starting audio…';this.serial++;
   this.stats={played:0,generated:0,genMs:0,audioSec:0,gaps:0,gapSec:0,startup:null,skipped:0};
   this.startedAt=performance.now();this.previousEnd=null;this.initial=true;
-  try{this.ctx=this.contextFactory();await this.ctx.resume();if(!this.active)return;this.phase='Preparing first verses…';this.pump()}catch(e){this.fail(e.message)}
+  this.emit();
+  const serial=this.serial;
+  let timer;
+  try{
+   this.ctx=this.contextFactory();
+   await Promise.race([this.ctx.resume(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio output could not start. Check browser audio permissions and audio device.')),15000)})]);
+   if(!this.active||this.serial!==serial)return;
+   if(this.ctx.state!=='running')throw Error('Audio output is not running: '+this.ctx.state);
+   this.phase='Preparing first verses…';this.pump()
+  }catch(e){if(this.active&&this.serial===serial)this.fail(e.message)}finally{clearTimeout(timer)}
  }
  pump(){
   if(!this.active||this.paused){this.emit();return;}

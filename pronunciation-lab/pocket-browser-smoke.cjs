@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {firefox} = require('playwright');
 (async()=>{
- const browser=await firefox.launch({headless:true});
+ const browser=await firefox.launch({headless:true,firefoxUserPrefs:{'media.autoplay.default':0}});
  const context=await browser.newContext();
  const page=await context.newPage();
  page.on('pageerror',e=>console.error('PAGE ERROR',e.message));
@@ -62,14 +62,25 @@ const {firefox} = require('playwright');
   }
   await page.locator('#pocket-voice').selectOption('kostas');
   await verse(1,24000);
+  async function chapterWait(expected,timeout){
+   try{
+    await page.waitForFunction(s=>{const text=document.querySelector('#chapter-status').textContent;return text.includes(s)||text.startsWith('Error:')},expected,{timeout});
+    assert.ok((await page.locator('#chapter-status').innerText()).includes(expected));
+   }catch(e){throw Error('Chapter waiting for '+expected+': '+await page.locator('#chapter-status').innerText()+'; '+await page.locator('#chapter-metrics').innerText()+'; '+e.message)}
+  }
+  // Observe status changes (including errors) rather than losing the reason
+  // when a slow runner or audio device causes a timeout.
+  await page.evaluate(()=>new MutationObserver(()=>console.log('CHAPTER',document.querySelector('#chapter-status').textContent)).observe(document.querySelector('#chapter-status'),{childList:true,subtree:true,characterData:true}));
+  page.on('console',m=>{if(m.text().startsWith('CHAPTER'))console.log(m.text())});
   await page.locator('#chapter-start').click();
-  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.includes('Playing 1 John 1:1'),{},{timeout:180000});
+  await chapterWait('Playing 1 John 1:1',300000);
   await page.locator('#chapter-pause').click();
-  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.includes('Paused'));
+  await chapterWait('Paused',30000);
   await page.locator('#chapter-pause').click();
+  await chapterWait('Playing 1 John 1:1',30000);
   await page.locator('#chapter-next').click();
   await page.waitForFunction(()=>document.querySelector('#chapter-rows [aria-current=true] small')?.textContent==='1 John 1:2');
-  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.startsWith('Completed'),{},{timeout:300000});
+  await chapterWait('Completed',900000);
   console.log('Greek chapter',await page.locator('#chapter-metrics').innerText());
   assert.match(await page.locator('#chapter-metrics').innerText(),/Played 9 \/ 10 · skipped 1/);
   await context.setOffline(false);
@@ -78,7 +89,7 @@ const {firefox} = require('playwright');
   try{await page.waitForFunction(()=>!document.querySelector('#speak-verse').disabled,{},{timeout:240000});}catch(e){throw Error('Hebrew load failed: '+await page.locator('#status').innerText());}
   await verse(1,22050);
   await page.locator('#chapter-start').click();
-  await page.waitForFunction(()=>document.querySelector('#chapter-status').textContent.startsWith('Completed'),{},{timeout:180000});
+  await chapterWait('Completed',300000);
   console.log('Hebrew excerpt',await page.locator('#chapter-metrics').innerText());
   assert.match(await page.locator('#chapter-metrics').innerText(),/Played 4 \/ 4 · skipped 0/);
   await page.locator('#verse-text').fill('אוֹר');
