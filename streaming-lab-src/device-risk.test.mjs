@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {assessRisk,isMemoryError} from './device-risk.mjs';
+assert.equal(assessRisk({ram:2,ua:'Android',cores:8,isolation:true}).level,'high');
+assert.equal(assessRisk({ua:'Mozilla Android SM-T500'}).level,'high');
+assert.equal(assessRisk({failed:true,ram:8,isolation:true}).level,'high');
+assert.equal(assessRisk({ram:8,isolation:true}).level,'promising');
+assert.equal(assessRisk({ram:null,ua:'Android 10; K',cores:8,isolation:true}).level,'unknown');
+assert.equal(assessRisk({wasm:false}).level,'unsupported');
+assert.equal(isMemoryError('ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc'),true);
+assert.equal(isMemoryError('Network fetch failed'),false);
+console.log('Device risk tests passed');

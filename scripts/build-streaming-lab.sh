@@ -18,6 +18,8 @@ cd "$work/upstream/web"
 npm ci --no-audit --no-fund
 cp "$root/streaming-lab-src/index.html" index.html
 cp "$root/streaming-lab-src/dgt-stream.js" src/dgt-stream.js
+cp "$root/streaming-lab-src/device-risk.mjs" src/device-risk.mjs
+node "$root/streaming-lab-src/device-risk.test.mjs"
 node --check src/dgt-stream.js
 VITE_BASE="./" npx --no-install vite build
 test -s dist/index.html
