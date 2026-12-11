@@ -49,7 +49,7 @@ Future work includes measured listening times where duration metadata is availab
 
 Offline audio downloads, storage management, offline assignment playback, and personal narrator ZIP import and export are available. A future library inventory can publish per-file sizes and checksums for precise estimates and change detection with fewer requests.
 
-- Plan a hybrid audio Bible with pregenerated verse recordings for slower devices and optional live neural TTS for faster devices.
+- Evaluate a hybrid audio Bible with recorded fallback for slower devices and local live neural TTS. Verify live Greek narration and individual words with the same model, then reuse it for LXX. Compare live English voices with the current recorded male, female and custom voices before deciding whether to replace any. Hebrew and Aramaic production require automated phonetics and suitable licenses.
 - Use PocketTTS as the initial English narration engine. Keep voice choice and pronunciation review part of the recording workflow, with corrections stored separately from the Scripture text.
 - Keep English male, English female, custom voice, and original-language Greek as separate narrator slots. Track the source text, voice, model, pronunciation dictionary, encoding, and audio checksum for each recording.
 - Expand recording availability independently and improve Greek pronunciation, narrator quality, and recording review.

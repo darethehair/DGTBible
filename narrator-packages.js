@@ -117,7 +117,7 @@ function createPersonalAudioManager(registry,books){
  const report=message=>{status.textContent=message};
  function options(){
   const selected=list.value;
-  list.replaceChildren(...registry.list().filter(item=>item.origin!=='hosted').map(({id,name})=>new Option(name,id)));
+  list.replaceChildren(...registry.list().filter(item=>item.origin==='imported').map(({id,name})=>new Option(name,id)));
   if([...list.options].some(option=>option.value===selected))list.value=selected;
   buttons();
  }
