@@ -38,12 +38,13 @@ onmessage=async e=>{
     feeds={input_ids:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),style:new ort.Tensor('float32',voice.slice(n*256,(n+1)*256),[1,256]),speed:new ort.Tensor('float32',Float32Array.of(m.speed),[1])};
    }else{
     const ids=encodePiper(m.phonemes,config.phoneme_id_map),inf=config.inference||{};
-    feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),scales:new ort.Tensor('float32',Float32Array.of(inf.noise_scale??.667,(inf.length_scale??1)/m.speed,inf.noise_w??.8),[3])};
+    feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),scales:new ort.Tensor('float32',Float32Array.of(m.stable?0.2:(inf.noise_scale??.667),(inf.length_scale??1)/m.speed,m.stable?0.15:(inf.noise_w??.8)),[3])};
     if(session.inputNames.includes('sid'))feeds.sid=new ort.Tensor('int64',BigInt64Array.of(0n),[1]);
    }
    const result=await session.run(feeds);
    const samples=new Float32Array(result[session.outputNames[0]].data);
    if(!samples.length||!samples.every(Number.isFinite))throw Error('Invalid synthesized audio.');
+   if(m.guard&&samples.length/rate>Math.max(3,Array.from(m.phonemes).length*.35)/m.speed)throw Error('Greek voice produced unusually long audio ('+(samples.length/rate).toFixed(2)+' s). Rejected rather than playing a likely runaway. Try the native Greek cue, sentence boundary, or lower variation.');
    postMessage({type:'audio',samples:samples.buffer,rate,ms:performance.now()-start},[samples.buffer]);
   }
  }catch(err){postMessage({type:'error',text:err.message||String(err)})}

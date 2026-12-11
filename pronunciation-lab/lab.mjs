@@ -11,8 +11,18 @@ const engines={
 };
 let worker,ready=false,busy=false,audioURL=null,request=null;
 const clips=[];
+const nativeGreek=new Map([['λόγος','lˈoɣos'],['θεός','θeˈos'],['ἀγάπη','aɣˈapi'],['Ἰησοῦς','ˌiisˈus'],['ἐποίησεν','epˈiisˌen']]);
+function setGreekControls(){
+ const greek=$('engine').value==='greek';
+ $('greek-diagnostics').hidden=!greek;
+ $('native-cue').disabled=!nativeGreek.has($('word').value);
+ $('original-cue').disabled=!samples.Greek.some(row=>row[0]===$('word').value);
+}
+$('native-cue').onclick=()=>{const p=nativeGreek.get($('word').value);if(p)$('phonemes').value=p};
+$('original-cue').onclick=()=>{const row=samples.Greek.find(row=>row[0]===$('word').value);if(row)$('phonemes').value=row[2]};
+$('word').oninput=setGreekControls;
 function engine(){return engines[$('engine').value]}
-function resetEngine(){worker?.terminate();worker=null;ready=false;setBusy(false);$('progress').hidden=true;$('engine-note').textContent=engine().note;status('Selected voice not loaded.');}
+function resetEngine(){worker?.terminate();worker=null;ready=false;setBusy(false);$('progress').hidden=true;$('engine-note').textContent=engine().note;status('Selected voice not loaded.');setGreekControls();}
 $('engine').onchange=resetEngine;
 $('engine-note').textContent=engine().note;
 $('clear-clips').onclick=()=>{for(const url of clips.splice(0))URL.revokeObjectURL(url);$('comparison').replaceChildren()};
@@ -26,7 +36,7 @@ function addClip(m){
  $('result').textContent='Generated in '+m.ms.toFixed(0)+' ms · '+(m.samples.byteLength/4/rate).toFixed(2)+' seconds. No audio sent to a server.';
  setBusy(false);$('audio').play().catch(()=>{});
 }
-function select(row){$('word').value=row[0];$('phonemes').value=row[2];$('result').textContent='';}
+function select(row){$('word').value=row[0];$('phonemes').value=row[2];$('result').textContent='';setGreekControls();}
 function language(name){
  for(const b of $('languages').children)b.setAttribute('aria-pressed',String(b.textContent===name));
  $('samples').replaceChildren();
@@ -57,5 +67,8 @@ $('load').onclick=async()=>{
   worker.postMessage({type:'load',...engine()});
  }catch(e){setBusy(false);$('progress').hidden=true;status(e.message)}
 };
-$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';request={label:engine().label,word:$('word').value,phonemes:$('phonemes').value};worker.postMessage({type:'speak',phonemes:request.phonemes,speed:Number($('speed').value)})};
+$('speak').onclick=()=>{if(!ready||busy)return;setBusy(true);$('result').textContent='Generating…';const greek=$('engine').value==='greek',stable=greek&&$('stable').checked,terminal=greek&&$('terminal').checked;
+ const original=$('phonemes').value.trim(),input=terminal&&!/[.!?]$/.test(original)?original+'.':original;
+ request={label:engine().label+(stable?' (lower variation)':''),word:$('word').value,phonemes:input};
+ worker.postMessage({type:'speak',phonemes:input,speed:Number($('speed').value),stable,guard:greek})};
 $('clear').onclick=async()=>{if(busy)return;worker?.terminate();worker=null;ready=false;setBusy(false);try{await caches.delete(engine().cacheName);status('Selected voice cache removed. Other voices and the lab page are retained.')}catch(e){status(e.message)}};
