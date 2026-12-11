@@ -203,3 +203,5 @@ Created by Darethehair with assistance from ChatGPT.
 ### Offline Greek dictionary
 
 Click an aligned word (tap twice on touchscreens) to view the verified lexical identifier, contextual gloss, grammar, dictionary headword and brief gloss from STEPBible TBESG. Expand the full dictionary entry for usage details. Where an identifier represents several senses, all matching dictionary entries are shown without guessing which one applies. Traditional Strong's numbers link to Bible Hub in a new tab. The derived lexicon and concordance are cached for offline study after successful installation/update. See [source notices](NOTICE.md).
+
+**Experimental streaming audio:** [separate streaming speech lab](streaming-lab/) — local English/Hebrew speech, short frame buffering, WASM threads where available, personal voice recording/import and optional local reuse. This is an evaluation, not a replacement for the existing narration options. See [development notes](streaming-lab-src/README.md).

@@ -278,6 +278,11 @@ jobs:
           test -s pronunciation-lab/runtime/ort-wasm-simd-threaded.mjs
           test -s pronunciation-lab/runtime/ort-wasm-simd-threaded.wasm
           test -s pronunciation-lab/runtime/LICENSE
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build independent streaming speech lab
+        run: bash scripts/build-streaming-lab.sh
       - uses: actions/configure-pages@v5
       - name: Verify protected data immediately before artifact upload
         run: python "$RUNNER_TEMP/check-reviewed-baseline.py" --root "$GITHUB_WORKSPACE"

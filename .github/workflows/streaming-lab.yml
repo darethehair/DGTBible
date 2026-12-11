@@ -1,0 +1,23 @@
+name: Streaming speech lab build
+on:
+  pull_request:
+    paths:
+      - 'streaming-lab-src/**'
+      - 'scripts/build-streaming-lab.sh'
+      - '.github/workflows/streaming-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/build-streaming-lab.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streaming-lab-preview
+          path: streaming-lab/
