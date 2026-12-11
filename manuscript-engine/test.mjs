@@ -35,3 +35,24 @@ assert.equal(shortPage[0].regions[0].y,.181);
 assert.ok(Math.abs(shortPage[0].regions[0].h-.013)<1e-9);
 assert.match(shortPage[0].metadata.coordinateMethod,/visually calibrated/);
 console.log('PASS: photo-identity guard, sparse-column geometry, fallback and line labels');
+
+
+import {combineSinaiticusPassage,passageCrops} from './engine.mjs';
+const photos=Object.fromEntries(['p','q'].map(id=>[id,{url:'https://example.org/'+id,width:1000,height:1000,geometry:{xs:[100,300,500,700],width:150,top:100,bottom:900}}]));
+const verseResult=groups=>result(sinaiticus(groups,photos));
+const combined=combineSinaiticusPassage([
+ {ref:{label:'a'},result:verseResult([{page:'p',column:1,lines:[1,2,3]}])},
+ {ref:{label:'b'},result:verseResult([{page:'p',column:1,lines:[3,4]},{page:'p',column:2,lines:[1,2]},{page:'q',column:1,lines:[1]}])},
+ {ref:{label:'c'},result:result([])},
+ {ref:{label:'d'},result:{...verseResult([{page:'p',column:1,lines:[8]}]),metadata:{correctionOnly:true,missing:['r']}}}
+]);
+assert.deepEqual(combined.pages.map(p=>p.id),['p','q']);
+assert.deepEqual(combined.pages[0].regions.map(z=>[z.column,z.line]),[[1,1],[1,2],[1,3],[1,4],[1,8],[2,1],[2,2]]);
+assert.equal(passageCrops(combined.pages[0]).length,3);
+assert.deepEqual(combined.metadata.missingReferences,['c','d']);
+assert.deepEqual(combined.metadata.correctionReferences,['d']);
+assert.deepEqual(combined.metadata.missing,['r']);
+assert.equal(combined.metadata.located,3);
+assert.equal(combined.metadata.selected,4);
+assert.equal(combineSinaiticusPassage([{ref:{label:'absent'},result:result([])}]).status,'unavailable');
+console.log('PASS: passage line union, split page, gap preservation, correction and missing references');
