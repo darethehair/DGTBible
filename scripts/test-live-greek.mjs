@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {greekChunks,waveBlob,createGreekSpeech} from '../live-greek.mjs';
-assert.deepEqual(greekChunks('Ἐν ἀρχῇ'),['Έν αρχή.']);
+assert.deepEqual(greekChunks('Ἐν ἀρχῇ'),['Εν αρχή.']);
 assert.ok(greekChunks('λόγος '.repeat(100)).length>1);
 assert.throws(()=>greekChunks('not Greek'));
 const blob=waveBlob([{samples:Float32Array.of(-1,0,1),rate:24000}]);

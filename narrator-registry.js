@@ -1,7 +1,7 @@
 const AUDIO_CORPUS='DGT-NT';
 const AUDIO_CORPUS_VERSION='v0.93-reviewed-nt';
 const PERSONAL_ID=/^personal-[a-z0-9][a-z0-9-]{0,62}$/;
-const AUDIO_FORMATS={opus:{mime:'audio/ogg; codecs="opus"',extension:'opus'},wav:{mime:'audio/wav',extension:'wav'}};
+const AUDIO_FORMATS={opus:{mime:'audio/ogg; codecs="opus"',extension:'opus'}};
 const LIVE_GREEK={id:'live-greek',name:'Greek — live (Kostas, experimental)',origin:'live',layer:'greek',format:'wav'};
 const HOSTED_NARRATORS=[
  {id:'01',name:'English male',speaker:'Paul',layer:'dgt'},

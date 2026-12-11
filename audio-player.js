@@ -15,7 +15,7 @@ function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
  let metadata={}, online=true;
  const liveFiles=new Map();
  let liveReady=false;
- let liveChapter=null,liveChapterKey='';
+ let liveChapter=null,liveChapterKey='',liveTail=Promise.resolve();
  async function loadLive(status){const {greekSpeech}=await import('./live-greek.mjs');await greekSpeech.load(status);}
  let inventoryId,checked=0,refreshing;
  function refresh(force=false){
@@ -80,7 +80,7 @@ function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
  }
  async function recording(file,controller){
   if(file.startsWith('live:')){
-   try{
+   const job=liveTail.then(async()=>{try{
     const [slug,ch,v]=file.slice(5).split('/'),key=slug+'/'+ch;
     if(controller.signal.aborted)return {kind:'temporary'};
     if(liveChapterKey!==key||!liveChapter){const r=await fetch('data/'+slug+'/'+ch.padStart(2,'0')+'.json',{signal:controller.signal});if(!r.ok)throw Error('Greek chapter unavailable');liveChapter=await r.json();liveChapterKey=key;}
@@ -88,7 +88,8 @@ function recordedAudioSource(base,registry,storage=offlineAudioStore(base)){
     if(!text)throw Error('Greek verse unavailable');
     const {greekSpeech}=await import('./live-greek.mjs');
     return {kind:'ready',blob:await greekSpeech.synthesize(text,{signal:controller.signal})};
-   }catch(error){return {kind:'temporary',error:error.message};}
+   }catch(error){return {kind:'temporary',error:error.message};}});
+   liveTail=job.catch(()=>{});return job;
   }
   if(file.startsWith(personalPrefix)){
    const [,id,key]=file.split(':');
@@ -345,7 +346,7 @@ function createRecordedAudio({books,reader,reference,source,registry}){
   mode='checking';
   render();
   try{
-   const format=AUDIO_FORMATS[registry.get(narrator.value)?.format];
+   const format=narrator.value===LIVE_GREEK.id?{mime:'audio/wav'}:AUDIO_FORMATS[registry.get(narrator.value)?.format];
    if(!format||!audio.canPlayType(format.mime))throw new Error('This browser does not support the selected narrator’s audio format.');
    const explicit=failed??pendingAssignment();
    const parsed=explicit?null:selections();
