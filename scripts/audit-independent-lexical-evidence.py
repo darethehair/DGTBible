@@ -42,3 +42,37 @@ for gap in audit["gaps"]:
         rows.append({"ref":gap["ref"],"position":i,"word":word,"status":status,"evidence":evidence,"sourcePosition":j})
 print("INDEPENDENT EVIDENCE",dict(counts))
 (ROOT/"lexical-independent-evidence.json").write_text(json.dumps({"source":"MorphGNT SBLGNT v6.12","revision":revision,"license":"CC BY-SA 3.0 (morphology)","counts":dict(counts),"rows":rows},ensure_ascii=False,indent=2),encoding="utf-8")
+
+# Crosswalk from independently parsed occurrences with existing verified IDs.
+# Require exact full verse agreement and exact lemma, POS and parse, plus
+# exact surface form. Report conflicts instead of choosing the majority.
+index = c.build()
+support = defaultdict(lambda: defaultdict(list))
+for ri,(slug,ch,v,_) in enumerate(index["refs"]):
+    src = verses.get((slug,ch,v),[])
+    if not src:
+        continue
+    chapter = c.read(ROOT/"data"/slug/f"{ch:02}.json")
+    verse = next(x for x in chapter["verses"] if int(x["v"]) == v)
+    greek = verse["alignment"]["greek"]
+    if [c.form(t["text"]) for t in greek] != [c.form(t[0]) for t in src]:
+        continue
+    for i,meta in index["morphology"].get(ri,{}).items():
+        word,pos,parse,lemma = src[i]
+        key = (c.form(word),lemma,pos,parse)
+        if meta[1]:
+            support[key][(meta[0],meta[1])].append(f"{slug} {ch}:{v}:{i}")
+totals = Counter()
+for row in rows:
+    if row["status"] != "exact-verse":
+        totals["unresolved"] += 1
+        continue
+    word,pos,parse,lemma = row["evidence"]
+    options = support.get((c.form(word),lemma,pos,parse),{})
+    row["mappingCandidates"] = [{"id":k[0],"morph":k[1],"supportCount":len(refs),"examples":refs[:5]} for k,refs in sorted(options.items())]
+    status = "unique" if len(options)==1 else "conflict" if options else "no-support"
+    row["mappingStatus"] = status
+    totals[status] += 1
+    print("MAPPING",row["ref"],row["position"],word,lemma,status,[(k,len(v)) for k,v in options.items()])
+print("MAPPING TOTALS",dict(totals))
+(ROOT/"lexical-independent-evidence.json").write_text(json.dumps({"source":"MorphGNT SBLGNT v6.12","revision":revision,"license":"CC BY-SA 3.0 (morphology)","counts":dict(counts),"mappingCounts":dict(totals),"rows":rows},ensure_ascii=False,indent=2),encoding="utf-8")
