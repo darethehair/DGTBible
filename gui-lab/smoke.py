@@ -12,6 +12,25 @@ with sync_playwright() as playwright:
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.goto(url)
         page.wait_for_selector(".verse")
+        def paper():
+            return page.evaluate("getComputedStyle(document.body).backgroundColor")
+
+        page.emulate_media(color_scheme="dark")
+        page.wait_for_selector('html[data-theme="dark"]')
+        assert paper() == "rgb(21, 21, 21)"
+        page.click('#aa')
+        page.select_option('#theme', label='White')
+        page.keyboard.press('Escape')
+        page.reload()
+        page.wait_for_selector(".verse")
+        assert paper() == "rgb(255, 255, 255)"
+        page.click('#aa')
+        page.select_option('#theme', 'System')
+        page.keyboard.press('Escape')
+        assert paper() == "rgb(21, 21, 21)"
+        page.emulate_media(color_scheme="light")
+        page.wait_for_selector('html[data-theme="light"]')
+        assert paper() == "rgb(255, 255, 255)"
         assert 'In the beginning' in page.inner_text('article')
         for mode in ('parallel','focus','read'):
             page.click(f'[data-layout="{mode}"]')

@@ -1,6 +1,6 @@
 # DGTBible reader review · 12 December 2026
 
-[Try the lab](https://darethehair.github.io/DGTBible/gui-lab/) · v0.1.0
+[Try the lab](https://darethehair.github.io/DGTBible/gui-lab/) · v0.1.1
 
 ## First visit
 
