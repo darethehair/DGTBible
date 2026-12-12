@@ -9,7 +9,7 @@
 </script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css"><title>DGTBible · Controls lab v0.3.11</title>
-<link rel="stylesheet" href="gui-lab/controls.css?v=0.3.3"><style>html[data-width="wide"] body>main{max-width:min(100%,max(900px,80vw))}html[data-width="full"] body>main{max-width:none}html[data-width="wide"] body>header{padding-inline:max(1rem,min(10vw,calc((100% - 900px)/2)))}html[data-width="full"] body>header{padding-inline:1.2rem}html[data-width="wide"] .audio-panel{max-width:min(100%,max(690px,80vw))}html[data-width="full"] .audio-panel{max-width:100%}</style><script>
+<link rel="stylesheet" href="gui-lab/controls.css?v=0.3.11"><style>html[data-width="wide"] body>main{max-width:min(100%,max(900px,80vw))}html[data-width="full"] body>main{max-width:none}html[data-width="wide"] body>header{padding-inline:max(1rem,min(10vw,calc((100% - 900px)/2)))}html[data-width="full"] body>header{padding-inline:1.2rem}html[data-width="wide"] .audio-panel{max-width:min(100%,max(690px,80vw))}html[data-width="full"] .audio-panel{max-width:100%}</style><script>
 (()=>{const key='dgt-width', root=document.documentElement;let width='standard';try{width=localStorage.getItem(key)||width}catch{};if(!['standard','wide','full'].includes(width))width='standard';root.dataset.width=width;document.addEventListener('DOMContentLoaded',()=>{const select=document.getElementById('widthSelect');select.value=width;select.addEventListener('change',()=>{root.dataset.width=select.value;try{localStorage.setItem(key,select.value)}catch{}})})})();
 </script>
 </head>
