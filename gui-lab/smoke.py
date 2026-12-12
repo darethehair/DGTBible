@@ -20,7 +20,7 @@ with sync_playwright() as w:
         assert "Lab v0.3.11" in page.inner_text("header")
         assert "In the beginning" in page.inner_text("#english")
         assert page.locator(".mode-switch button").count()==4
-        assert page.evaluate("document.body.scrollWidth")<=width
+        assert page.evaluate("document.body.scrollWidth")<=width, page.evaluate("""()=>({width:innerWidth,scroll:document.body.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,20).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),right:e.getBoundingClientRect().right}))})""")
         top = page.locator("#verseCard").bounding_box()["y"]
 
         def launch(name):
