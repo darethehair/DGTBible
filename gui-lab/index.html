@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>DGTBible · Reader lab 0.1.0</title>
+  <style>
+    [hidden] { display:none !important }
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --paper: #fbfaf5;
+      --ink: #222d2a;
+      --green: #14594e;
+      --muted: #586962;
+      --line: #d9ded6;
+      --wash: #e5eee7;
+      --gold: #966124;
+      --size: 21px;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --paper: #172321;
+      --ink: #efece1;
+      --green: #a2d8c6;
+      --muted: #b4c5bd;
+      --line: #40514c;
+      --wash: #29443d;
+      --gold: #edbd82;
+    }
+    body,
+    dialog {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px system-ui;
+    }
+    header,
+    nav,
+    .row,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      padding: 10px max(12px, 5vw);
+    }
+    strong {
+      font:
+        bold 21px Georgia,
+        serif;
+      color: var(--green);
+    }
+    svg {
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    button,
+    select,
+    input,
+    a {
+      font: inherit;
+      color: var(--green);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      min-height: 44px;
+      padding: 8px 13px;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    button:hover,
+    a:hover,
+    .chosen,
+    [aria-pressed="true"] {
+      background: var(--wash);
+    }
+    :focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 1px;
+    }
+    select,
+    input,
+    #pick,
+    .outline {
+      border-color: var(--line);
+      background: var(--paper);
+    }
+    nav {
+      margin: 18px auto 0;
+      font-size: 15px;
+    }
+    main {
+      max-width: 740px;
+      margin: auto;
+      padding: 0 24px 30px;
+    }
+    body.parallel main {
+      max-width: 1140px;
+    }
+    h1,
+    h2 {
+      text-align: center;
+      font:
+        normal 42px Georgia,
+        serif;
+      margin: 8px 0 26px;
+    }
+    h2 {
+      font-size: 27px;
+    }
+    small,
+    footer,
+    #status {
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+    }
+    #status {
+      margin: 30px auto 0;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+    article {
+      font:
+        var(--size)/1.75 Georgia,
+        "Times New Roman",
+        serif;
+      overflow-wrap: anywhere;
+    }
+    p {
+      margin: 0 0 1em;
+    }
+    .verse {
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    [data-ids] {
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .verse:hover,
+    .active {
+      background: var(--wash);
+    }
+    sup {
+      font: 600 0.62em system-ui;
+      color: var(--gold);
+      margin-right: 5px;
+    }
+    section {
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+    .parallel section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+    section p {
+      margin: 0 0 0.55em;
+    }
+    .original {
+      font-size: 1.17em;
+      color: var(--green);
+    }
+    .trans {
+      font-style: italic;
+      color: var(--muted);
+      font-size: 0.92em;
+    }
+    label,
+    summary {
+      display: block;
+      color: var(--muted);
+      font: normal 15px system-ui;
+      margin: 12px 0;
+    }
+    summary {
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    dialog {
+      margin: auto;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      width: min(94%, 440px);
+      padding: 22px;
+      max-height: 90dvh;
+    }
+    dialog::backdrop {
+      background: #0c28266b;
+    }
+    dialog select,
+    dialog input,
+    dialog a {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+    }
+    .primary {
+      background: var(--green);
+      color: var(--paper);
+    }
+    .primary:hover {
+      opacity: 0.85;
+      background: var(--green);
+    }
+    footer {
+      padding: 20px;
+      border-top: 1px solid var(--line);
+    }
+    #move {
+      margin: 24px 0;
+    }
+    @media (max-width: 700px) {
+      .parallel section {
+        display: block;
+      }
+      main {
+        padding-inline: 18px;
+      }
+      header {
+        font-size: 14px;
+      }
+      button {
+        padding-inline: 10px;
+      }
+      strong {
+        font-size: 17px;
+      }
+      svg {
+        display: none;
+      }
+      nav {
+        margin-top: 9px;
+      }
+      #status {
+        margin-top: 20px;
+      }
+      h1 {
+        font-size: 34px;
+        margin-bottom: 18px;
+      }
+    }
+  </style>
+  <header>
+    <strong
+      ><svg
+        width="26"
+        height="26"
+        viewBox="0 0 26 26"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        aria-hidden="true"
+      >
+        <path d="M13 7Q8 3 2 5V21Q7 19 13 23Q19 19 24 21V5Q18 3 13 7V23" /></svg
+      >DGTBible</strong
+    >
+    <button id="pick">John 1 ▾</button>
+    <div>
+      <button id="aa" aria-label="Appearance">Aa</button
+      ><button id="tools">Tools</button>
+    </div>
+  </header>
+  <nav aria-label="Layout">
+    <button data-layout="read">Read</button
+    ><button data-layout="parallel">Parallel</button
+    ><button data-layout="focus">Focus</button>
+  </nav>
+  <main>
+    <div role="status" id="status">Loading Scripture…</div>
+    <h1></h1>
+    <article></article>
+    <div class="row" id="move"></div>
+  </main>
+  <footer>
+    Reader lab v0.1.0 <a href="../">NT reader</a
+    ><a href="/DGTBible-OT/">OT reader</a>
+  </footer>
+  <dialog id="go" aria-label="Choose passage">
+    <form>
+      <h2>Go to passage</h2>
+      <label>Book<select id="book"></select></label
+      ><label id="trad"
+        >Text<select id="source">
+          <option value="mt">Hebrew MT</option>
+          <option value="lxx">Greek LXX</option>
+        </select></label
+      >
+      <label>Chapter<select id="chapter"></select></label
+      ><label
+        >Verse or range (optional)<input id="range" placeholder="1 or 1–5"
+      /></label>
+      <div class="row">
+        <button type="button" class="close">Cancel</button
+        ><button class="primary">Open passage</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="settings" aria-label="Appearance">
+    <h2>Appearance</h2>
+    <label
+      >Colour<select id="theme">
+        <option>System</option>
+        <option>Light</option>
+        <option>Dark</option>
+      </select></label
+    >
+    <label>Text size<input type="range" id="size" min="17" max="35" /></label>
+    <label
+      >Typeface<select id="font">
+        <option value="Georgia,serif">Serif</option>
+        <option value="system-ui">Sans serif</option>
+      </select></label
+    >
+    <button class="close primary">Done</button>
+  </dialog>
+  <dialog id="panel" aria-label="Passage tools">
+    <h2 id="ref"></h2>
+    <div id="links"></div>
+    <button class="close outline">Close</button>
+  </dialog>
+  <script type="module" src="reader.js"></script>
+</html>
