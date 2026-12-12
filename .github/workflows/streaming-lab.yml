@@ -22,7 +22,9 @@ jobs:
       - run: bash scripts/build-streaming-lab.sh
       - run: node --check gui-lab/player.generated.js && node --check gui-lab/reader.js
       - name: Build reader indexes
-        run: python3 scripts/build-concordance.py
+        run: |
+          python3 scripts/build-concordance.py
+          python3 scripts/build-nt-lexicon.py
       - name: Browser regression
         run: |
           python3 -m pip install playwright==1.57.0
