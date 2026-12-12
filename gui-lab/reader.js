@@ -9,6 +9,8 @@ const defaults = {
   layout: "read",
   theme: "System",
   size: 21,
+  width: "standard",
+  layers: {},
   font: "Georgia,serif",
 };
 let s = { ...defaults },
@@ -46,10 +48,11 @@ function style() {
         : "light"
       : s.theme.toLowerCase();
   document.documentElement.style.setProperty("--size", s.size + "px");
+  document.documentElement.dataset.width = s.width;
   article.style.fontFamily = s.font;
 }
 dark.onchange = style;
-for (const k of ["theme", "size", "font"]) {
+for (const k of ["theme", "size", "font", "width"]) {
   const el = $("#" + k);
   el.value = s[k];
   el.oninput = () => {
@@ -59,7 +62,79 @@ for (const k of ["theme", "size", "font"]) {
   };
 }
 style();
-$("#aa").onclick = () => $("#settings").showModal();
+const labels = {
+  original: "Original",
+  trans: "Transliteration",
+  literal: "Literal English",
+  dgt: "DGT",
+  notes: "Notes",
+  numbers: "Verse numbers",
+};
+const texts = ["original", "trans", "literal", "dgt"];
+function layerKey() {
+  return (
+    (lookup(s.slug)?.ot ? s.source : "nt") +
+    (s.layout === "read" ? "-read" : "-study")
+  );
+}
+function visibleLayers() {
+  const read = s.layout === "read";
+  return {
+    original: !read,
+    trans: !read,
+    literal: !read,
+    dgt: true,
+    notes: !read,
+    numbers: true,
+    ...s.layers[layerKey()],
+  };
+}
+function syncLayers() {
+  const box = $("#layers"),
+    oldFocus = document.activeElement?.dataset.layer;
+  box.hidden = !rows.length;
+  if (!rows.length) return;
+  const visible = visibleLayers(),
+    ot = lookup(s.slug).ot;
+  const list = $("#layers div");
+  list.replaceChildren();
+  $("#layers legend").textContent =
+    (ot ? s.source.toUpperCase() : "NT") +
+    " · " +
+    (s.layout === "read" ? "Read" : "Parallel & Focus");
+  for (const [name, label] of Object.entries(labels)) {
+    if ((name === "notes" && ot) || (name === "numbers" && s.layout !== "read"))
+      continue;
+    const row = add(list, "label", "");
+    const input = add(row, "input", "");
+    input.type = "checkbox";
+    input.dataset.layer = name;
+    input.checked = visible[name];
+    input.disabled =
+      texts.includes(name) &&
+      input.checked &&
+      texts.filter((k) => visible[k]).length === 1;
+    row.append(label);
+    input.onchange = () => {
+      const anchor = [...article.children].find(
+        (el) => el.getBoundingClientRect().bottom > 0,
+      );
+      const verse = anchor?.querySelector("[data-verse]") || anchor;
+      const y = verse?.getBoundingClientRect().top;
+      s.layers[layerKey()] = { ...visible, [name]: input.checked };
+      render(false);
+      const target = article.querySelector(
+        '[data-verse="' + verse?.dataset.verse + '"]',
+      );
+      if (target) window.scrollBy(0, target.getBoundingClientRect().top - y);
+    };
+    if (name === oldFocus) input.focus({ preventScroll: true });
+  }
+}
+$("#aa").onclick = () => {
+  syncLayers();
+  $("#settings").showModal();
+};
 for (const b of document.querySelectorAll(".close"))
   b.onclick = () => b.closest("dialog").close();
 const book = $("#book"),
@@ -276,8 +351,11 @@ function aligned(el, tokens, section) {
     span.onmouseleave = span.onblur = () => highlight(false);
   }
 }
-function render() {
+function render(reset = true) {
   if (!rows.length) return;
+  if ($("#settings").open) syncLayers();
+  const show = visibleLayers();
+  const single = texts.filter((k) => show[k]);
   s.position = current;
   save();
   document.body.className = s.layout;
@@ -289,20 +367,26 @@ function render() {
   $("#pick").textContent = title() + " ▾";
   $("#status").textContent = ot
     ? "Old Testament · " + (mt ? "MT" : "LXX")
-    : "New Testament · DGT";
+    : "New Testament · " +
+      (single.length === 1 ? labels[single[0]] : "Greek NT");
   $("h1").textContent =
     title() + (focus ? ":" + rows[current].v : s.range ? ":" + s.range : "");
   article.replaceChildren();
   let para;
   rows.forEach((v, i) => {
     if (focus && i !== current) return;
-    if (s.layout === "read") {
+    if (s.layout === "read" && single.length === 1 && (!show.notes || ot)) {
       if (!para || v.start || (ot && i % 5 === 0)) para = add(article, "p", "");
       const el = add(para, "span", "", "verse");
+      el.dataset.verse = i;
+      if (single[0] === "original") {
+        para.dir = mt ? "rtl" : "ltr";
+        para.lang = mt ? "he" : "grc";
+      }
       el.tabIndex = 0;
       el.role = "button";
-      add(el, "sup", v.v);
-      el.append(v.dgt);
+      if (show.numbers) add(el, "sup", v.v);
+      el.append(v[single[0]]);
       para.append(" ");
       el.onclick = () => {
         current = i;
@@ -315,23 +399,34 @@ function render() {
         }
       };
     } else {
-      const sec = add(article, "section", ""),
-        left = add(sec, "div", ""),
-        right = add(sec, "div", "");
-      button(left, "Verse " + v.v, () => {
-        current = i;
-        tools();
-      });
-      const orig = add(left, "p", v.original, "original");
-      orig.dir = mt ? "rtl" : "ltr";
-      orig.lang = mt ? "he" : "grc";
-      aligned(orig, v.alignment?.greek, sec);
-      aligned(add(left, "p", v.trans, "trans"), v.alignment?.translit, sec);
-      add(right, "label", "Literal");
-      aligned(add(right, "p", v.literal), v.alignment?.literal, sec);
-      add(right, "label", "DGT");
-      aligned(add(right, "p", v.dgt), v.alignment?.dgt, sec);
-      if (v.notes?.length) {
+      const sec = add(article, "section", "");
+      sec.dataset.verse = i;
+      const split = (show.original || show.trans) && (show.literal || show.dgt);
+      if (!split) sec.className = "single";
+      const left = add(sec, "div", "");
+      const right = split ? add(sec, "div", "") : left;
+      button(
+        left,
+        s.layout === "read" && !show.numbers ? "Verse tools" : "Verse " + v.v,
+        () => {
+          current = i;
+          tools();
+        },
+      );
+      if (show.original) {
+        const orig = add(left, "p", v.original, "original");
+        orig.dir = mt ? "rtl" : "ltr";
+        orig.lang = mt ? "he" : "grc";
+        aligned(orig, v.alignment?.greek, sec);
+      }
+      if (show.trans)
+        aligned(add(left, "p", v.trans, "trans"), v.alignment?.translit, sec);
+      for (const field of ["literal", "dgt"]) {
+        if (!show[field]) continue;
+        add(right, "label", field === "literal" ? "Literal" : "DGT");
+        aligned(add(right, "p", v[field], field), v.alignment?.[field], sec);
+      }
+      if (!ot && show.notes && v.notes?.length) {
         const d = add(right, "details", "");
         add(d, "summary", "Translation notes");
         for (const n of v.notes) add(d, "p", n);
@@ -355,7 +450,7 @@ function render() {
     b.disabled = focus ? !rows[n] : n < 1 || n > lookup(s.slug).count;
   }
   if (s.range) button(move, "Whole chapter", () => load({ ...s, range: "" }));
-  scrollTo(0, 0);
+  if (reset) scrollTo(0, 0);
 }
 for (const btn of document.querySelectorAll("[data-layout]"))
   btn.onclick = () => {
