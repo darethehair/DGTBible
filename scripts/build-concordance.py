@@ -57,7 +57,15 @@ assert forced_matches(["a","b"],["b","a"])==[]
 assert forced_matches(["a","x","b"],["a","y","b"])==[(0,0),(2,2)]
 assert forced_matches(["a","a"],["a","a"])==[(0,0),(1,1)]
 
-def build():
+def build(apply_recovery=True):
+    recovery_path = ROOT / 'scripts/lexical-recovery-candidates.json'
+    recovery = {}
+    if apply_recovery and recovery_path.exists():
+        for row in read(recovery_path)['rows']:
+            key = (row['ref'], row['position'])
+            assert key not in recovery
+            recovery[key] = row
+    used = set()
     books = read(ROOT / "data/books.json")["books"]
     refs, indexes = [], {k: defaultdict(dict) for k in ("english","greek","roman","lexical")}
     lexical_names = defaultdict(Counter)
@@ -111,6 +119,8 @@ def build():
                 else:
                     coverage["unmatched_verses"] += 1
                     pairs=forced_matches(authored_forms,source_forms)
+                # Recover only explicitly reviewed missing occurrences; never overwrite existing metadata.
+                existing = set()
                 for pos, source_pos in pairs:
                     a,b=source[source_pos],greek[pos]
                     # Partial matches additionally preserve any existing authored
@@ -122,6 +132,7 @@ def build():
                     code = a.get("strongs", "")
                     if a.get("synthetic") or not isinstance(code, str) or not re.fullmatch(r"G\d{4,5}[A-Za-z]?", code):
                         continue
+                    existing.add(pos)
                     coverage["lexical_tokens"] += 1
                     if not full: coverage["partial_recovered_tokens"] += 1
                     lexical_positions.setdefault(ri, {}).setdefault(code, []).append(pos)
@@ -136,6 +147,29 @@ def build():
                     forms_to_ids[form(b["text"])].add(code)
                     for token in words(a.get("translit", "")):
                         roman_to_ids[token].add(code)
+                for pos,b in enumerate(greek):
+                    key = (f"{slug} {ch}:{vn}",pos)
+                    row = recovery.get(key)
+                    if row is None:
+                        continue
+                    assert pos not in existing and form(b["text"]) == form(row["word"]), key
+                    code,morph = row["id"],row["morph"]
+                    assert re.fullmatch(r"G\d{4,5}",code) and morph and row["support"] >= 2, key
+                    assert not b.get("strongs") or b["strongs"] == code, key
+                    assert not b.get("morph") or b["morph"] == morph, key
+                    used.add(key)
+                    coverage["lexical_tokens"] += 1
+                    coverage["crosswalk_recovered_tokens"] += 1
+                    lexical_positions.setdefault(ri,{}).setdefault(code,[]).append(pos)
+                    morphology.setdefault(ri,{})[pos] = [code,morph,""]
+                    morph_counts[morph] += 1
+                    add("lexical",code,ri,b["text"])
+                    lexical_names[code][b["text"]] += 1
+                    forms_to_ids[form(b["text"])].add(code)
+                    if pos < len(roman) and len(roman)==len(greek):
+                        for token in words(roman[pos]["text"]):
+                            roman_to_ids[token].add(code)
+    assert used == set(recovery), "Unused lexical recovery records"
     if len(refs) < 7900:
         raise ValueError(f"Incomplete NT corpus: {len(refs)} verses")
     output = {
