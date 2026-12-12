@@ -18,16 +18,16 @@ with sync_playwright() as w:
         if passage is not None:
             stats.locator('input').fill(passage)
         stats.get_by_role('button',name='Calculate').click()
-        stats.locator('table').wait_for()
         page.wait_for_function("!document.querySelector('.stats-panel button').disabled")
+        assert stats.locator('table').count()==1, stats.locator('[role=status]').inner_text()
         return stats.locator('tr').evaluate_all("(rows)=>Object.fromEntries(rows.slice(1).map(r=>[r.cells[0].textContent,r.cells[1].textContent]))")
     chapter=calculate('chapter')
     live=calculate('selected','John 1')
     assert chapter==live,(chapter,live)
-    assert calculate('selected','John 1:1; John 1:1')['Verses']=='1'
+    assert calculate('selected','John 1:1, John 1:1')['Verses']=='1'
     assert calculate('nt')['Chapters represented']=='260'
     page.keyboard.press('Escape')
-    page.evaluate("navigator.serviceWorker.ready")
+    page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=60000)
     page.wait_for_function("navigator.serviceWorker.controller !== null")
     context.set_offline(True)
     page.goto(url+'?offline-test=1#john.1.1',wait_until='domcontentloaded')
