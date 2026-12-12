@@ -21,6 +21,7 @@ cp "$root/streaming-lab-src/dgt-stream.js" src/dgt-stream.js
 cp "$root/streaming-lab-src/device-risk.mjs" src/device-risk.mjs
 python3 "$root/gui-lab/build-pocket.py" "$PWD"
 node --check "$root/gui-lab/player.generated.js"
+node --check "$root/gui-lab/pocket.js"
 # Resolve both lazy imports relative to the deployed lab player.
 node --input-type=module - "$root/gui-lab/player.generated.js" <<'JS'
 import {readFileSync} from 'node:fs';

@@ -1,6 +1,6 @@
 # DGTBible reader review · 12 December 2026
 
-[Open the NT controls lab v0.3.1](https://darethehair.github.io/DGTBible/reader-lab.html)
+[Open the NT controls lab v0.3.2](https://darethehair.github.io/DGTBible/reader-lab.html)
 
 ## Current direction
 
@@ -48,9 +48,11 @@ Each row needs a production comparison before integration. The lab covers a subs
 | Appearance | System/light/dark, widths, script-specific local fonts and sizes, preview, reset and verse numbers | Aa with immediate preview |
 | Accessibility | Verify labels, focus return, Escape, keyboard-only word selection, screen reader order, RTL, zoom, contrast, reduced motion and touch without hover | Shared native controls. Use text alongside ambiguous icons |
 
-## Live narration in v0.3.1
+## Live narration in v0.3.2
 
 Choose Listen → Live English · PocketTTS, enter a passage and press Play. First use downloads about 179 MB. Voice settings provides the same device check, model loader and personal recording controls as the streaming experiment. To pick a built-in voice first, load the model there. For a personal voice, expand Personal voice and confirm permission, then record, import or use a saved recording. Cloning loads an additional encoder of about 39 MB. The streaming experiment and reader use the same single local reference recording and risk history. Saving a new recording replaces the existing one. Restore explicitly after reload. Model and voice quality should be checked on real devices.
+
+Pause, change the narrator or use Voice settings, then press Resume. The lab retains the original selection, rebuilds it for the new voice and seeks to the same fraction of the current verse. Word timing can differ. If the verse is missing, playback skips forward. When nothing remains available, select another narrator. Stop or editing the passage clears the position. Run gui-lab/test-resume.py with the lab URL for a browser regression using local test audio of different durations.
 
 English and Greek speeds are saved separately in the lab, from 0.5× through 2×. The player requests pitch preservation. If generation lags, try 0.8×. The reader buffers complete verses from streamed frames to support existing seeking, timing, speed and verse highlighting. It can start later than the standalone frame player. The reader uses single-threaded WASM when cross-origin isolation is unavailable. Closing voice settings ends active recording. Reload to release model memory. No model download is needed for recorded playback.
 
