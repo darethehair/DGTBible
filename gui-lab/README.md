@@ -1,10 +1,21 @@
 # DGTBible reader review · 12 December 2026
 
-[Try the lab](https://darethehair.github.io/DGTBible/gui-lab/) · v0.1.2
+[Open the NT controls lab v0.2.0](https://darethehair.github.io/DGTBible/reader-lab.html)
 
-## Appearance controls
+## Current direction
 
-Open **Aa** for Standard, Wide or Full width, System, White or Dark theme, font and size. Narrow screens use the available space. Original, transliteration, literal English and DGT choices are saved independently for NT, MT and LXX. Read keeps its own choices, including verse numbers. Parallel and Focus share a study selection. NT notes can be hidden. Select another text before turning off the last visible one.
+Keep the production reader's appearance, navigation and Scripture presentation. The previous Read, Parallel and Focus experiment ended with v0.1.2. Its release is preserved in Git. The current lab reorganizes only the NT supplementary controls. No OT publication is involved.
+
+| Toolbar | Existing controls |
+|---|---|
+| Appearance | Width, theme, fonts, sizes, continuous verse numbers and preview |
+| Grammar | Highlighting, combined settings, legend and grammar help |
+| Word study | Concordance, search and pick from a verse |
+| Explore | NT World, Places, timeline and the setting for passage timeline links |
+| Listen | Player, speed, offline audio and personal narrators |
+| Plans | Today’s reading, settings, progress and import/export |
+
+The lab has its own page but uses the same browser origin, reader scripts and storage. Changes to settings, last passage, plans, personal narrators and offline downloads carry over to the normal reader. Use a private window for an independent trial. The lab does not install a separate PWA.
 
 ## First visit
 
@@ -15,14 +26,6 @@ Inspected the published NT v0.157 (86fc84a) and OT v0.892 (1198693), including C
 * NT World, Places and a historical timeline enabled in Appearance offer related entry points with different scopes. Keep a global atlas and contextual passage links under clearly named Tools. Distinguish historical context from chronological reading order.
 * Both apps have good foundations in local fonts, deep links and expandable panels. Repeating chapter navigation at both ends helps long chapters. Preserve that benefit. The costly repetition is at the top where multiple unrelated decisions precede reading.
 * A returning reader should land at the passage. A first-time reader should find a book, read a paragraph and inspect one verse without configuring anything. Keep version details available under About and show actionable update failures.
-
-## Three directions to compare
-
-1. **Read** gives the chapter one continuous column. Select a verse to open actions. Best for long sessions. The cost is less obvious word study. Test whether readers discover verse selection unaided.
-2. **Parallel** makes original and translation peers across the entire chapter. On narrow displays each verse stacks. Best for comparing adjacent verses. Test long chapters, keyboard travel through tokens, Hebrew direction and mixed scripts.
-3. **Focus** keeps a single passage in view with previous and next verse controls. Best for close reading on a phone. It loses surrounding context. Test switching back to the paragraph and retaining position.
-
-Recommendation for discussion is a shared reader with Read as the first visit, then the last choice. Keep independent releases and offline packages until both testaments can pass the same navigation and recovery tests. Share passage controls, typography, dialogs and playback presentation. Keep NT alignment and OT correspondence in separate adapters. A reference needs its source tradition, native verse IDs and range boundaries. Equal verse numbers alone cannot join MT and LXX.
 
 ## Inventory and acceptance checklist
 
@@ -49,10 +52,8 @@ Each row needs a production comparison before integration. The lab covers a subs
 
 NT already persists dgt-audio-narrator, dgt-audio-rate and dgt-audio-scroll. Retain these and separate personal recordings from neural voice profiles. Let the streaming lab own synthesis, profile format and hardware checks. Store profile blobs locally by stable ID in IndexedDB, with export, rename and delete. Keep only small preferences and a compatibility result keyed by engine/model version and backend in settings. Reassess after material changes, allocation failure or explicit retry. A failed check should offer recorded playback and a short explanation. Keep logs and detailed checks in Diagnostics. Test missing profiles, unavailable storage, low memory and switching offline. No profile upload or model startup on opening Scripture.
 
-## Lab scope and verification
+## Verification
 
-All NT books plus Genesis, Psalms and Daniel using the current published OT corpus on demand. Choose a native MT or LXX chapter. Read uses NT editorial paragraph starts and visual groups of five OT verses for this experiment. Parallel compares source with English within a tradition. Focus and Parallel use direct NT token IDs only. Tools links out to existing readers and NT resources. Opening those readers can update their own last location. The lab uses its own settings key, registers no worker and requires network access for uncached assets. It has no independent audio engine, complete search, full alignment semantics or offline guarantee.
-
-Run smoke.py with Python Playwright and a served lab URL. CHROMIUM optionally selects an installed executable. Check the chosen book, verse range, all three layouts, keyboard and touch selection, direct alignment and dark mode after reload. Also compare Genesis 1 in both traditions, Psalm 8 and Daniel 2:4. Test with a previously installed NT worker and with clean storage.
+Run gui-lab/smoke.py with Python Playwright and the URL of reader-lab.html on a build with generated indexes. Set CHROMIUM for an installed browser executable. The smoke tests use clean contexts and block service workers. Compare reader-lab.html with index.html when upstream markup changes. Keep the lab entry at repository root so references, hash navigation and assets resolve in the same way as production.
 
 Before any production switch, record pass/fail for every row on Linux Firefox and Chromium, Pixel 9a and the older Samsung tablet in both orientations. Include 200% zoom, TalkBack, long chapters, cold and warm loads, offline restart, memory use and model failure. Compare against production on the same device. Require unchanged protected bytes, existing repository gates, completed Pages deployment, public version check and explicit owner approval for replacement.
