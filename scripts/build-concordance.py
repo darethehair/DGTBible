@@ -20,7 +20,13 @@ def normalize(s):
 def words(s):
     return re.findall(r"[^\W\d_]+(?:[’'][^\W\d_]+)*", normalize(s), re.UNICODE)
 def form(s):
-    return "".join(words(s))
+    # Greek elision marks are typographic variants, not lexical letters.
+    # U+02BC is classified as a letter; U+1FBD is not.
+    return "".join(words(s.translate(str.maketrans("", "", "\u02bc\u1fbd\u2019\u0027\u1fbf"))))
+
+assert form("διʼ") == form("δι᾽") == form("δι’") == form("δι")
+assert form("χωρὶς") == form("χωρίς")
+assert form("δι") != form("δια")
 def build():
     books = read(ROOT / "data/books.json")["books"]
     refs, indexes = [], {k: defaultdict(dict) for k in ("english","greek","roman","lexical")}
