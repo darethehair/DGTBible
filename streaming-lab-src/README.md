@@ -16,3 +16,6 @@ Reference audio download preserves original format (or original file extension w
 
 ## v0.3 automatic initialization-risk assessment
 Runs automatically before a model download, with manual retest. Flags reported RAM <=3 GB, the observed failing SM-T500 tablet when its browser exposes the model, or remembered explicit allocation failures. If high risk, defaults to one thread and requires explicit override before Load model becomes enabled. DeviceMemory and UA can be hidden; unknown is not a pass. Reports approximate origin storage separately (not RAM); no large speculative memory allocations. Remembers explicit allocation failures locally by language/browser, not network errors; successful load clears prior failure, and user can forget it. Provisional thresholds and tested-device rule are not universal guarantees; model weights revision remains unpinned. Unit tests cover known failure, unknown and promising cases. Real-device calibration and actual synthesis test remain pending.
+
+## v0.3.1 reference recording round-trip
+Remove the MIME-only file picker filter, which can hide exported audio-only WebM recordings on some platforms. File size, audio decoding and reference duration/signal checks still run locally before cloning. Original reference bytes and export behavior are unchanged. A real device export/import round-trip is still required.
