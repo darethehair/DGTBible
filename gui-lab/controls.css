@@ -64,3 +64,16 @@ html:has(#labPanel[open]) {overflow:hidden}
 @media(pointer:coarse){
   #chapterTimelineLink {padding-block:.7rem}
 }
+
+/* Keep version badges and the passage controls inside narrow screens. */
+.brand > div:last-child {min-width:0}
+.brand .mark {flex:0 0 3.2rem}
+.title-row {flex-wrap:wrap;row-gap:.25rem}
+#version-status {max-width:100%;overflow-wrap:anywhere}
+@media(max-width:360px){
+ .lookup .selectors {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .lookup .selectors label:first-child {grid-column:1/-1}
+ .lookup .search button {padding-inline:.65rem}
+ .verse-nav,.chapter-nav {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ .verse-nav button,.chapter-nav button {min-width:0;overflow-wrap:anywhere;padding-inline:.35rem}
+}
