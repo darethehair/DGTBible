@@ -31,3 +31,12 @@ lexicon=module.read(ROOT/"nt-lexicon.json")
 missing_ids=sorted(set(index["lexical"])-set(lexicon["entries"]))
 print("DICTIONARY GAPS",missing_ids)
 (ROOT/"lexical-coverage-audit.json").write_text(json.dumps({"counts":dict(counts),"dictionaryMissing":missing_ids,"gaps":gaps},ensure_ascii=False,indent=2))
+
+# Prevent regression without blocking future improvements.
+baseline=module.read(ROOT/"scripts/lexical-coverage-baseline.json")
+assert len(index["refs"])==baseline["verses"], "NT verse count changed"
+assert index["coverage"]["greek_tokens"]==baseline["greekTokens"], "Greek token count changed"
+assert index["coverage"]["lexical_tokens"]>=baseline["minimumLexicalTokens"], "Lexical coverage regression"
+assert sum(counts.values())<=baseline["maximumMissingMorphologyOccurrences"], "Morphology coverage regression"
+assert set(missing_ids)<=set(baseline["maximumDictionaryMissing"]), "New dictionary gap"
+print("LEXICAL COVERAGE BASELINE PASSED")
