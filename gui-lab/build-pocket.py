@@ -27,6 +27,12 @@ entry.write_text(stream + '\n' + (lab/'pocket-bridge.js').read_text())
 # Only the experimental page loads this derived file. The production player,
 # registry, plan and audio download catalogues keep their existing behaviour.
 s = (root/'audio-player.js').read_text()
+# Dynamic imports resolve against the generated player, one directory below
+# the original. Both model initialization and verse synthesis import this file.
+s = change(s, "const {greekSpeech}=await import('./live-greek.mjs');",
+           """const {greekSpeech}=await import('../live-greek.mjs').catch(()=>{
+     throw Error('Greek speech module unavailable. Reload the reader and try again.');
+    });""", 2)
 s = change(s, 'const liveFiles=new Map();', 'const liveFiles=new Map(), englishFiles=new Map();')
 s = change(s, 'if(id===LIVE_GREEK.id){','if(isLabLive(id)){')
 s = change(s, "liveFiles.set(key,'live:'+key);", "liveFiles.set(key,'live:'+key);englishFiles.set(key,'english:'+key);")
