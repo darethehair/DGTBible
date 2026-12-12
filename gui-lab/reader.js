@@ -48,7 +48,20 @@
   historyLink.target='_blank';
   historyLink.rel='noopener';
   group('Explore',atlas,get('openPlaces'),historyLink,timeline);
-  group('Listen',get('openAudio'),get('offlineAudio'));
+  const english=make('button','ghost','Live English · PocketTTS');
+  const greek=make('button','ghost','Live Greek');
+  function choose(id) {
+    dismiss();
+    const select=get('audioNarrator');
+    if (select.value!==id) {
+      select.value=id;
+      select.dispatchEvent(new Event('change'));
+    }
+    if (!get('audioPanel').open || get('audioDock').hidden) get('openAudio').click();
+  }
+  english.onclick=()=>choose(POCKET_ID);
+  greek.onclick=()=>choose(LIVE_GREEK.id);
+  group('Listen',get('openAudio'),english,greek,get('offlineAudio'));
   group('Plans',get('openTodayReading'),plans);
 
   // Word selection and reading-plan actions can also open these sections programmatically.
