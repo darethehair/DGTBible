@@ -1,93 +1,70 @@
-"""Run with Playwright against a served repository or the published lab."""
+"""Playwright smoke test. Pass a deployed reader-lab.html URL with derived indexes."""
 import os
 import sys
 from playwright.sync_api import sync_playwright
 
-url = sys.argv[1]
-with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+with sync_playwright() as w:
+    browser = w.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     for width in (320, 390, 800, 1280):
-        page = browser.new_page(viewport={"width":width,"height":850}, has_touch=width<900)
+        page = browser.new_page(
+            viewport={"width": width, "height": 850}, has_touch=width < 900,
+            color_scheme="dark" if width in (390, 1280) else "light",
+            service_workers="block")
         errors = []
-        page.on("pageerror", lambda err: errors.append(str(err)))
-        page.goto(url)
-        page.wait_for_selector(".verse")
-        def paper():
-            return page.evaluate("getComputedStyle(document.body).backgroundColor")
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.set_default_timeout(60000)
+        page.goto(sys.argv[1]+"#john.1.1",wait_until="domcontentloaded")
+        page.wait_for_selector("#greek .align-token")
+        assert "Lab v0.2.0" in page.inner_text("header")
+        assert "In the beginning" in page.inner_text("#english")
+        assert page.locator(".mode-switch button").count()==4
+        assert page.evaluate("document.body.scrollWidth")<=width
+        top = page.locator("#verseCard").bounding_box()["y"]
 
-        page.emulate_media(color_scheme="dark")
-        page.wait_for_selector('html[data-theme="dark"]')
-        assert paper() == "rgb(21, 21, 21)"
-        page.click('#aa')
-        page.select_option('#theme', label='White')
-        page.keyboard.press('Escape')
-        page.reload()
-        page.wait_for_selector(".verse")
-        assert paper() == "rgb(255, 255, 255)"
-        page.click('#aa')
-        page.select_option('#theme', 'System')
-        page.keyboard.press('Escape')
-        assert paper() == "rgb(21, 21, 21)"
-        page.emulate_media(color_scheme="light")
-        page.wait_for_selector('html[data-theme="light"]')
-        assert paper() == "rgb(255, 255, 255)"
-        assert 'In the beginning' in page.inner_text('article')
-        for mode in ('parallel','focus','read'):
-            page.click(f'[data-layout="{mode}"]')
-            assert page.evaluate('document.body.scrollWidth') <= width
-            assert page.locator('article').bounding_box()['y'] < 300
-        page.click('#pick')
-        assert not page.is_visible('#trad')
-        page.fill('#range','1–3')
-        page.click('form .primary')
-        page.wait_for_selector('h1:text("John 1:1-3")')
-        assert page.locator('.verse').count()==3
-        second=page.locator('.verse').nth(1)
-        if width < 900:
-            second.tap()
-        else:
-            second.press('Enter')
-        page.click('#links button')
-        assert page.inner_text('h1')=='John 1:2'
-        page.locator('[data-ids]').first.focus()
-        assert page.locator('.active').count()>=2
-        page.click('#aa')
-        page.select_option('#theme','Dark')
-        page.keyboard.press('Escape')
-        page.reload()
-        page.wait_for_selector('h1:text("John 1:2")')
-        assert page.get_attribute('html','data-theme')=='dark'
-        page.click('#aa')
-        widths=[]
-        for choice in ('standard','wide','full'):
-            page.select_option('#width',choice)
-            widths.append(page.locator('main').bounding_box()['width'])
-        if width==1280:
-            assert widths[0]<widths[1]<widths[2]==1280, widths
-        for name in ('original','trans','literal','notes'):
-            page.uncheck(f'[data-layer="{name}"]')
-        assert page.is_disabled('[data-layer="dgt"]')
-        page.keyboard.press('Escape')
-        assert page.locator('article .original,article .trans,article .literal').count()==0
-        assert page.locator('article .dgt').count()==1
-        page.click('[data-layout="parallel"]')
-        assert page.locator('article .dgt').count()==3
-        assert page.locator('article .original').count()==0
-        page.click('[data-layout="read"]')
-        page.click('#aa')
-        page.check('[data-layer="original"]')
-        page.uncheck('[data-layer="dgt"]')
-        page.uncheck('[data-layer="numbers"]')
-        page.keyboard.press('Escape')
-        page.reload()
-        page.wait_for_selector('.verse')
-        assert 'Ἐν' in page.inner_text('article')
-        assert 'beginning' not in page.inner_text('article')
-        assert not page.locator('sup').count()
-        assert page.get_attribute('html','data-width')=='full'
-        page.click('[data-layout="focus"]')
-        assert page.locator('article .dgt').count()==1
-        assert page.locator('article .original').count()==0
-        assert not errors, errors
-        print(width, 'passed')
+        def launch(name):
+            btn = page.locator(".lab-tools").get_by_role("button", name=name, exact=True)
+            if width < 900:
+                btn.tap()
+            else:
+                btn.press("Enter")
+            page.wait_for_selector("#labPanel[open]")
+            assert page.locator("#verseCard").bounding_box()["y"]==top
+            assert page.eval_on_selector("#labPanel","p=>p.scrollWidth<=p.clientWidth+1")
+
+        for name, control in [
+            ("Appearance","#widthSelect"), ("Grammar","#grammarOverlay"),
+            ("Word study","#wordQuery"), ("Explore","#openPlaces"),
+            ("Listen","#openAudio"), ("Plans","#planOrder")]:
+            launch(name)
+            assert page.is_visible(control), name
+            if name=="Listen":
+                page.click("#offlineAudio > summary")
+                page.wait_for_selector("#offlineSelection",state="attached")
+                assert page.is_visible("#offlineDownload")
+            if name=="Grammar":
+                page.click("#grammarHelp > summary")
+                assert page.is_visible("#grammarHelpTerms")
+            assert page.eval_on_selector("#labPanel","p=>p.scrollWidth<=p.clientWidth+1"), name
+            page.keyboard.press("Escape")
+            assert not page.is_visible("#labPanel")
+        launch("Listen")
+        page.click("#openAudio")
+        page.wait_for_selector("#audioRate")
+        assert not page.is_visible("#labPanel")
+        page.click("#audioHide")
+        if width in (390,1280):
+            launch("Word study")
+            page.click("#wordPick")
+            page.wait_for_selector("#labPick")
+            page.locator("#greek .align-token").first.click()
+            page.wait_for_selector("#labPanel[open] #wordQuery")
+            assert page.input_value("#wordQuery")
+            page.fill("#wordQuery","beginning")
+            page.select_option("#wordKind","english")
+            page.press("#wordQuery","Enter")
+            page.wait_for_selector("#wordResults a")
+            page.locator("#wordResults a").first.click()
+            page.wait_for_selector("#labPanel",state="hidden")
+        assert not errors,errors
+        print(width,top,"passed")
         page.close()
