@@ -21,6 +21,20 @@ cp "$root/streaming-lab-src/dgt-stream.js" src/dgt-stream.js
 cp "$root/streaming-lab-src/device-risk.mjs" src/device-risk.mjs
 python3 "$root/gui-lab/build-pocket.py" "$PWD"
 node --check "$root/gui-lab/player.generated.js"
+# Resolve both lazy imports relative to the deployed lab player.
+node --input-type=module - "$root/gui-lab/player.generated.js" <<'JS'
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const player = pathToFileURL(process.argv[2]);
+const paths = [...readFileSync(player, 'utf8').matchAll(/import\(['"]([^'"]*live-greek\.mjs)['"]\)/g)];
+assert.equal(paths.length, 2, 'Expected Greek initialization and synthesis imports');
+for (const [,path] of paths) {
+  const {greekSpeech} = await import(new URL(path, player));
+  assert.equal(typeof greekSpeech.load, 'function');
+  assert.equal(typeof greekSpeech.synthesize, 'function');
+}
+JS
 node "$root/streaming-lab-src/device-risk.test.mjs"
 node --check src/dgt-stream.js
 VITE_BASE="./" npx --no-install vite build
