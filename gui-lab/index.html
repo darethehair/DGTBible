@@ -4,31 +4,36 @@
     name="viewport"
     content="width=device-width, initial-scale=1"
   />
-  <title>DGTBible · Reader lab 0.1.0</title>
+  <title>DGTBible · Reader lab 0.1.1</title>
   <style>
     [hidden] { display:none !important }
     * {
       box-sizing: border-box;
     }
     :root {
-      --paper: #fbfaf5;
-      --ink: #222d2a;
-      --green: #14594e;
-      --muted: #586962;
-      --line: #d9ded6;
-      --wash: #e5eee7;
-      --gold: #966124;
+      color-scheme: light;
+      accent-color: var(--control);
+      --paper: #ffffff;
+      --ink: #202020;
+      --control: #252525;
+      --muted: #585858;
+      --line: #d6d6d6;
+      --wash: #eaeaea;
+      --marker: #606060;
       --size: 21px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) { color-scheme: dark; --paper: #151515; --ink: #eaeaea; }
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --paper: #172321;
-      --ink: #efece1;
-      --green: #a2d8c6;
-      --muted: #b4c5bd;
-      --line: #40514c;
-      --wash: #29443d;
-      --gold: #edbd82;
+      --paper: #151515;
+      --ink: #eaeaea;
+      --control: #f3f3f3;
+      --muted: #bcbcbc;
+      --line: #484848;
+      --wash: #353535;
+      --marker: #c4c4c4;
     }
     body,
     dialog {
@@ -56,7 +61,7 @@
       font:
         bold 21px Georgia,
         serif;
-      color: var(--green);
+      color: var(--control);
     }
     svg {
       vertical-align: middle;
@@ -67,7 +72,7 @@
     input,
     a {
       font: inherit;
-      color: var(--green);
+      color: var(--control);
       background: transparent;
       border: 1px solid transparent;
       border-radius: 9px;
@@ -83,7 +88,7 @@
       background: var(--wash);
     }
     :focus-visible {
-      outline: 3px solid var(--gold);
+      outline: 3px solid var(--marker);
       outline-offset: 1px;
     }
     select,
@@ -156,7 +161,7 @@
     }
     sup {
       font: 600 0.62em system-ui;
-      color: var(--gold);
+      color: var(--marker);
       margin-right: 5px;
     }
     section {
@@ -173,7 +178,7 @@
     }
     .original {
       font-size: 1.17em;
-      color: var(--green);
+      color: var(--control);
     }
     .trans {
       font-style: italic;
@@ -200,7 +205,7 @@
       max-height: 90dvh;
     }
     dialog::backdrop {
-      background: #0c28266b;
+      background: #00000070;
     }
     dialog select,
     dialog input,
@@ -210,12 +215,12 @@
       margin-top: 5px;
     }
     .primary {
-      background: var(--green);
+      background: var(--control);
       color: var(--paper);
     }
     .primary:hover {
       opacity: 0.85;
-      background: var(--green);
+      background: var(--control);
     }
     footer {
       padding: 20px;
@@ -287,7 +292,7 @@
     <div class="row" id="move"></div>
   </main>
   <footer>
-    Reader lab v0.1.0 <a href="../">NT reader</a
+    Reader lab v0.1.1 <a href="../">NT reader</a
     ><a href="/DGTBible-OT/">OT reader</a>
   </footer>
   <dialog id="go" aria-label="Choose passage">
@@ -313,9 +318,9 @@
   <dialog id="settings" aria-label="Appearance">
     <h2>Appearance</h2>
     <label
-      >Colour<select id="theme">
+      >Theme<select id="theme">
         <option>System</option>
-        <option>Light</option>
+        <option value="Light">White</option>
         <option>Dark</option>
       </select></label
     >
