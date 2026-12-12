@@ -6,10 +6,13 @@ const assert=require('node:assert/strict');
   try{
    for(const mode of ['study','chapter','range']){
     const page=await browser.newPage({viewport:{width:1200,height:900},serviceWorkers:'block'});
-    await page.route('https://s3.amazonaws.com/**',r=>r.abort());
+    // This suite verifies local reader/atlas integration; external tiles and fonts
+    // must not determine whether the regression completes.
+    await page.route('https://**/*',r=>r.abort());
     const range=mode==='range';
     const ref=range?'#range='+encodeURIComponent('Acts 19:20-22'):'#acts.19.21';
-    await page.goto('http://localhost:8765/'+ref);
+    console.log('Testing',engine.name(),mode);
+    await page.goto('http://localhost:8765/'+ref,{waitUntil:'domcontentloaded'});
     if(mode==='chapter'){await page.locator('#greek .align-token').first().waitFor();await page.locator('[data-mode="chapter"]').click()}
     const prefix=mode==='study'?'#greek':mode==='chapter'?'#v21 .cv-greek':'#rangeReading [data-range-key="acts/19/21"] .cv-greek';
     const word=page.locator(prefix+' .align-token[data-ids="w29"]');
