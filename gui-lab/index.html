@@ -4,9 +4,11 @@
     name="viewport"
     content="width=device-width, initial-scale=1"
   />
-  <title>DGTBible · Reader lab 0.1.1</title>
+  <title>DGTBible · Reader lab 0.1.2</title>
   <style>
-    [hidden] { display:none !important }
+    [hidden] {
+      display: none !important;
+    }
     * {
       box-sizing: border-box;
     }
@@ -23,7 +25,11 @@
       --size: 21px;
     }
     @media (prefers-color-scheme: dark) {
-      :root:not([data-theme]) { color-scheme: dark; --paper: #151515; --ink: #eaeaea; }
+      :root:not([data-theme]) {
+        color-scheme: dark;
+        --paper: #151515;
+        --ink: #eaeaea;
+      }
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
@@ -108,7 +114,60 @@
       padding: 0 24px 30px;
     }
     body.parallel main {
-      max-width: 1140px;
+      max-width: 980px;
+    }
+    html[data-width="wide"] main {
+      max-width: max(1080px, 80vw);
+    }
+    html[data-width="full"] main {
+      max-width: none;
+    }
+    .parallel section.single {
+      display: block;
+    }
+    #layers {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin: 12px 0;
+      padding: 6px 12px;
+      min-width: 0;
+    }
+    #layers div {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    }
+    #layers label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      margin: 0;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    #layers input {
+      width: 19px;
+      height: 19px;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+    }
+    #settings .close {
+      width: 100%;
+    }
+    #layers legend {
+      font-size: 15px;
+      padding: 0 5px;
+    }
+    #layers input:disabled {
+      cursor: default;
+    }
+    #settings {
+      width: min(94%, 470px);
+      padding: 18px;
+    }
+    #settings h2 {
+      margin-bottom: 14px;
     }
     h1,
     h2 {
@@ -276,7 +335,12 @@
     >
     <button id="pick">John 1 ▾</button>
     <div>
-      <button id="aa" aria-label="Appearance">Aa</button
+      <button
+        id="aa"
+        title="Appearance, reading width and verse layers"
+        aria-label="Appearance"
+      >
+        Aa</button
       ><button id="tools">Tools</button>
     </div>
   </header>
@@ -292,7 +356,7 @@
     <div class="row" id="move"></div>
   </main>
   <footer>
-    Reader lab v0.1.1 <a href="../">NT reader</a
+    Reader lab v0.1.2 <a href="../">NT reader</a
     ><a href="/DGTBible-OT/">OT reader</a>
   </footer>
   <dialog id="go" aria-label="Choose passage">
@@ -317,6 +381,17 @@
   </dialog>
   <dialog id="settings" aria-label="Appearance">
     <h2>Appearance</h2>
+    <fieldset id="layers">
+      <legend>Verse layers</legend>
+      <div></div>
+    </fieldset>
+    <label
+      >Reading width<select id="width">
+        <option value="standard">Standard</option>
+        <option value="wide">Wide</option>
+        <option value="full">Full</option>
+      </select></label
+    >
     <label
       >Theme<select id="theme">
         <option>System</option>
