@@ -29,14 +29,13 @@
  scope.addEventListener('change',syncScope);explore.addEventListener('click',syncScope);syncScope();
  const cache=new Map();
  let indexPromise;
- async function precomputed(){
-  const kind=scope.value;
+ async function precomputed(kind,slug,chapter){
   if(!['chapter','book','nt','bible'].includes(kind))return null;
   try{
    indexPromise??=fetch('gui-lab/statistics-index.json').then(r=>{if(!r.ok)throw Error('Index unavailable');return r.json()}).catch(e=>{indexPromise=null;throw e});
    const index=await indexPromise;
    if(index.schema!==1)return null;
-   return kind==='chapter'?index.chapters[state.slug+'/'+state.chapter]:kind==='book'?index.books[state.slug]:index.nt;
+   return kind==='chapter'?index.chapters[slug+'/'+chapter]:kind==='book'?index.books[slug]:index.nt;
   }catch{return null}
  }
  async function calculate(query){
@@ -54,18 +53,19 @@
   return DgtStatistics.summarize(refs.map(ref=>({ref,v:cache.get(ref.slug+'/'+ref.chapter).get(ref.verse)})));
  }
  button.onclick=async()=>{
-  button.disabled=true;out.textContent='Calculating…';
+  button.disabled=true;scope.disabled=true;passage.disabled=true;out.textContent='Calculating…';
+  const kind=scope.value,slug=state.slug,chapter=state.chapter;
   try{
    const query=scope.value==='selected'?passage.value:scope.value==='verse'?state.book+' '+state.chapter+':'+state.verse:scope.value==='chapter'?state.book+' '+state.chapter:scope.value==='book'?state.book:'NT';
    const queries=[query];
-   const results=[];for(const q of queries)results.push(await precomputed() || await calculate(q));
+   const results=[];for(const q of queries)results.push(await precomputed(kind,slug,chapter) || await calculate(q));
    const table=document.createElement('table');
    function row(values,head=false){const tr=table.insertRow();for(const value of values){const cell=document.createElement(head?'th':'td');cell.textContent=value;tr.append(cell);}}
    row(['Statistic',...queries],true);
    const metrics=[['Verses',s=>s.verses],['Chapters represented',s=>s.chapters],['Greek words',s=>s.counts.greek],['Transliteration words',s=>s.counts.translit],['Literal English words',s=>s.counts.literal],['DGT English words',s=>s.counts.dgt],['Literal / Greek',s=>(s.counts.literal/s.counts.greek).toFixed(2)],['DGT / Greek',s=>(s.counts.dgt/s.counts.greek).toFixed(2)],['Distinct Greek forms',s=>s.uniqueGreek],['Greek words / verse',s=>(s.counts.greek/s.verses).toFixed(1)],['Shortest verse',s=>s.shortest.label+' ('+s.shortest.count+')'],['Longest verse',s=>s.longest.label+' ('+s.longest.count+')'],['Frequent Greek forms',s=>s.frequent.map(([w,n])=>w+' ('+n+')').join(', ')]];
    for(const [label,fn] of metrics)row([label,...results.map(fn)]);
    out.replaceChildren(table);
-   if(scope.value==='bible')out.append('Partial coverage: New Testament only.');
-  }catch(e){out.textContent=e.message;}finally{button.disabled=false;cache.clear();}
+   if(kind==='bible')out.append('Partial coverage: New Testament only.');
+  }catch(e){out.textContent=e.message;}finally{button.disabled=false;scope.disabled=false;passage.disabled=false;cache.clear();}
  };
 })();
