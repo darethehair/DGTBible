@@ -1,10 +1,10 @@
 # DGTBible reader review · 12 December 2026
 
-[Open the NT controls lab v0.2.0](https://darethehair.github.io/DGTBible/reader-lab.html)
+[Open the NT controls lab v0.3.0](https://darethehair.github.io/DGTBible/reader-lab.html)
 
 ## Current direction
 
-Keep the production reader's appearance, navigation and Scripture presentation. The previous Read, Parallel and Focus experiment ended with v0.1.2. Its release is preserved in Git. The current lab reorganizes only the NT supplementary controls. No OT publication is involved.
+Keep the production reader's appearance, navigation and Scripture presentation. The previous Read, Parallel and Focus experiment ended with v0.1.2. Its release is preserved in Git. The current lab reorganizes the NT supplementary controls and tests on-device English narration. No OT publication is involved.
 
 | Toolbar | Existing controls |
 |---|---|
@@ -48,7 +48,15 @@ Each row needs a production comparison before integration. The lab covers a subs
 | Appearance | System/light/dark, widths, script-specific local fonts and sizes, preview, reset and verse numbers | Aa with immediate preview |
 | Accessibility | Verify labels, focus return, Escape, keyboard-only word selection, screen reader order, RTL, zoom, contrast, reduced motion and touch without hover | Shared native controls. Use text alongside ambiguous icons |
 
-## Narration boundary
+## Live narration in v0.3.0
+
+Choose Listen → Live English · PocketTTS, enter a passage and press Play. First use downloads about 179 MB. Voice settings provides the same device check, model loader and personal recording controls as the streaming experiment. To pick a built-in voice first, load the model there. For a personal voice, expand Personal voice and confirm permission, then record, import or use a saved recording. Cloning loads an additional encoder of about 39 MB. The streaming experiment and reader use the same single local reference recording and risk history. Saving a new recording replaces the existing one. Restore explicitly after reload. Model and voice quality should be checked on real devices.
+
+English and Greek speeds are saved separately in the lab, from 0.5× through 2×. The player requests pitch preservation. If generation lags, try 0.8×. The reader buffers complete verses from streamed frames to support existing seeking, timing, speed and verse highlighting. It can start later than the standalone frame player. The reader uses single-threaded WASM when cross-origin isolation is unavailable. Closing voice settings ends active recording. Reload to release model memory. No model download is needed for recorded playback.
+
+The Pages streaming build runs gui-lab/build-pocket.py to add the reader-only bridge to the same Vite entry and produce gui-lab/player.generated.js from audio-player.js. The production page never loads these adaptations. Run bash scripts/build-streaming-lab.sh before serving the reader locally. Do not commit generated bundles or weights.
+
+## Production narration boundary
 
 NT already persists dgt-audio-narrator, dgt-audio-rate and dgt-audio-scroll. Retain these and separate personal recordings from neural voice profiles. Let the streaming lab own synthesis, profile format and hardware checks. Store profile blobs locally by stable ID in IndexedDB, with export, rename and delete. Keep only small preferences and a compatibility result keyed by engine/model version and backend in settings. Reassess after material changes, allocation failure or explicit retry. A failed check should offer recorded playback and a short explanation. Keep logs and detailed checks in Diagnostics. Test missing profiles, unavailable storage, low memory and switching offline. No profile upload or model startup on opening Scripture.
 

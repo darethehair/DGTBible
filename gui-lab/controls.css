@@ -43,3 +43,7 @@ html:has(#labPanel[open]) {overflow:hidden}
  .lookup .selectors select {width:100%;min-height:38px}
 }
 .lab-group>a.audio-launch {display:inline-flex;align-items:center;text-decoration:none;padding:.45rem .7rem}
+#voiceDialog {width:min(94vw,35rem);max-height:86vh;max-height:86dvh;padding:0;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;overscroll-behavior:contain}
+#voiceDialog::backdrop {background:#0007}
+#pocketHost {padding:1rem}
+#pocketSettings[hidden] {display:none}

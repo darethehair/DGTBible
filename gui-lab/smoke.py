@@ -11,11 +11,13 @@ with sync_playwright() as w:
             color_scheme="dark" if width in (390, 1280) else "light",
             service_workers="block")
         errors = []
+        downloads = []
+        page.on("request",lambda r: downloads.append(r.url) if "huggingface.co" in r.url else None)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.set_default_timeout(60000)
         page.goto(sys.argv[1]+"#john.1.1",wait_until="domcontentloaded")
         page.wait_for_selector("#greek .align-token")
-        assert "Lab v0.2.0" in page.inner_text("header")
+        assert "Lab v0.3.0" in page.inner_text("header")
         assert "In the beginning" in page.inner_text("#english")
         assert page.locator(".mode-switch button").count()==4
         assert page.evaluate("document.body.scrollWidth")<=width
@@ -65,6 +67,24 @@ with sync_playwright() as w:
             page.wait_for_selector("#wordResults a")
             page.locator("#wordResults a").first.click()
             page.wait_for_selector("#labPanel",state="hidden")
+        page.evaluate("window.scrollTo(0,0)")
+        page.click('.lab-tools button:text("Listen")')
+        page.click('button:text("Live English")')
+        assert page.input_value('#audioNarrator')=='live-english'
+        page.select_option('#audioRate','0.8')
+        page.select_option('#audioNarrator','live-greek')
+        assert page.input_value('#audioRate')=='1'
+        page.select_option('#audioNarrator','live-english')
+        assert page.input_value('#audioRate')=='0.8'
+        assert page.evaluate("document.querySelector('audio').preservesPitch")
+        assert not page.evaluate("!!window.pocketEngine")
+        page.click('#pocketSettings')
+        page.wait_for_function("!!window.pocketEngine")
+        page.locator('#voiceDialog summary:text("Personal voice")').click()
+        assert page.locator('#voiceDialog #record').is_disabled()
+        assert page.eval_on_selector('#voiceDialog','d=>d.scrollWidth<=d.clientWidth+1')
+        page.click('#voiceClose')
+        assert not downloads,downloads
         assert not errors,errors
         print(width,top,"passed")
         page.close()
