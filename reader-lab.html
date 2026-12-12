@@ -8,13 +8,13 @@
 (()=>{try{const saved=localStorage.getItem('dgt-theme')||'system';const dark=saved==='dark'||(saved==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.themePreference=saved}catch{}})();
 </script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css"><title>DGTBible · Controls lab v0.3.0</title>
+<link rel="stylesheet" href="style.css"><title>DGTBible · Controls lab v0.3.1</title>
 <link rel="stylesheet" href="gui-lab/controls.css"><style>html[data-width="wide"] body>main{max-width:min(100%,max(900px,80vw))}html[data-width="full"] body>main{max-width:none}html[data-width="wide"] body>header{padding-inline:max(1rem,min(10vw,calc((100% - 900px)/2)))}html[data-width="full"] body>header{padding-inline:1.2rem}html[data-width="wide"] .audio-panel{max-width:min(100%,max(690px,80vw))}html[data-width="full"] .audio-panel{max-width:100%}</style><script>
 (()=>{const key='dgt-width', root=document.documentElement;let width='standard';try{width=localStorage.getItem(key)||width}catch{};if(!['standard','wide','full'].includes(width))width='standard';root.dataset.width=width;document.addEventListener('DOMContentLoaded',()=>{const select=document.getElementById('widthSelect');select.value=width;select.addEventListener('change',()=>{root.dataset.width=select.value;try{localStorage.setItem(key,select.value)}catch{}})})})();
 </script>
 </head>
 <body>
-<header><div class="brand"><div class="mark">DGT</div><div><div class="title-row"><h1>DGTBible</h1><span id="appVersion" class="app-version"></span><span class="app-version">Lab v0.3.0</span><span id="version-status" hidden aria-live="polite" style="font:normal .75rem system-ui;margin-inline:.5rem"><style>#version-status button{margin-inline:.4rem;padding:.2rem .5rem;font:inherit}</style></span></div><p>Direct translation from the biblical languages</p></div></div></header>
+<header><div class="brand"><div class="mark">DGT</div><div><div class="title-row"><h1>DGTBible</h1><span id="appVersion" class="app-version"></span><span class="app-version">Lab v0.3.1</span><span id="version-status" hidden aria-live="polite" style="font:normal .75rem system-ui;margin-inline:.5rem"><style>#version-status button{margin-inline:.4rem;padding:.2rem .5rem;font:inherit}</style></span></div><p>Direct translation from the biblical languages</p></div></div></header>
 <main>
 <section class="lookup">
   <form id="refForm"><label for="ref">Verse lookup</label><div class="search"><input id="ref" placeholder="Enter a scripture reference" autocomplete="off" spellcheck="false"><button>Go</button></div></form>
@@ -244,7 +244,7 @@
 <script src="narrator-registry.js" defer></script>
 <script src="audio-storage.js" defer></script>
 <script src="gui-lab/pocket.js" defer></script>
-<script src="gui-lab/player.generated.js?v=0.3.0" defer></script>
+<script src="gui-lab/player.generated.js?v=0.3.1" defer></script>
 <script src="offline-audio.js" defer></script>
 <script src="vendor/zip-native.min.js" defer></script>
 <script src="narrator-packages.js" defer></script>
@@ -260,6 +260,6 @@
 <script src="geography/verse-links.js" defer></script>
 <script src="app.js" defer></script>
 <script src="concordance.js" defer></script>
-<script defer src="gui-lab/reader.js?v=0.3.0"></script>
+<script defer src="gui-lab/reader.js?v=0.3.1"></script>
 <dialog id="voiceDialog" aria-label="PocketTTS English voice"><div class="lab-head"><h2>English · PocketTTS</h2><button type="button" class="ghost" id="voiceClose">Done</button></div><div id="pocketHost"></div></dialog>
 </body></html>
