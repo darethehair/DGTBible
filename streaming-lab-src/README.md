@@ -19,3 +19,6 @@ Runs automatically before a model download, with manual retest. Flags reported R
 
 ## v0.3.1 reference recording round-trip
 Remove the MIME-only file picker filter, which can hide exported audio-only WebM recordings on some platforms. File size, audio decoding and reference duration/signal checks still run locally before cloning. Original reference bytes and export behavior are unchanged. A real device export/import round-trip is still required.
+
+## v0.3.2 compact, more useful device assessment
+Show a one-line automatic recommendation; diagnostics and manual recheck are collapsed by default. Desktop UA with >=8 reported logical CPUs and multithreaded WASM is classified as likely compatible when RAM is hidden, not verified. Mobile with hidden RAM remains uncertain unless other evidence applies. Explicit memory failures override positive indicators. Remember a successful initialization locally for 30 days per browser/language and display it as previously verified; later allocation failure removes that positive result. Current model manifest is not pinned yet; successful history is provisional across upstream model changes. No large memory allocations and no change to reader or Scripture. Tests include the reported 16-CPU Firefox desktop scenario.
