@@ -20,7 +20,13 @@ const assert=require('node:assert/strict');
    // Exact-form lookup remains available; never assert an unverified lexical ID.
    await page.goto('http://localhost:8765/#john.3.16');await page.reload();
    await page.waitForFunction(()=>document.getElementById('reference')?.textContent.includes('John 3:16'));
-   const unmatched=page.locator('#greek .align-token').first();
+   const recovered=page.locator('#greek .align-token').first();
+   if(touch){await recovered.tap();await recovered.tap()}else await recovered.click();
+   await box.locator('.word-detail-entry').first().waitFor();
+   assert.match(await box.innerText(),/Strong’s G\d+/);
+   await box.getByRole('button',{name:'Close',exact:true}).click();
+   // The authored unelided ἀλλὰ differs from source ἀλλ᾽; leave it unverified.
+   const unmatched=page.locator('#greek .align-token').filter({hasText:/^ἀλλ[ὰά]$/});
    if(touch){await unmatched.tap();await unmatched.tap()}else await unmatched.click();
    await box.locator('.word-detail-entry').first().waitFor();
    assert.ok(await box.getByRole('button',{name:'Find this exact word',exact:true}).count());
