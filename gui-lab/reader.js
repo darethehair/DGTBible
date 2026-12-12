@@ -48,7 +48,7 @@
   historyLink.target='_blank';
   historyLink.rel='noopener';
   group('Explore',atlas,get('openPlaces'),historyLink,timeline);
-  const english=make('button','ghost','Live English · PocketTTS');
+  const english=make('button','ghost','Live English');
   const greek=make('button','ghost','Live Greek');
   function choose(id) {
     dismiss();
