@@ -67,7 +67,7 @@ const pocketReader=(()=>{
     return loading;
   }
   document.getElementById('pocketSettings').onclick=()=>{
-    if(!document.getElementById('audioStop').disabled)document.getElementById('audioStop').click();
+    document.getElementById('pocketSettings').dispatchEvent(new Event('beforevoicesetup'));
     dialog.showModal();
     init().catch(()=>{});
   };
