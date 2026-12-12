@@ -74,4 +74,75 @@ s = change(s, 'autoScroll.checked=localStorage', '''function applyLabRate(){
 s = change(s, 'narrator.onchange=()=>{', 'narrator.onchange=()=>{applyLabRate();')
 s = change(s, 'narrator.value=slot;', 'narrator.value=slot;applyLabRate();')
 s = change(s, 'narratorOptions();\n  if(previous', 'narratorOptions();applyLabRate();\n  if(previous')
+# Keep the original selection, including unavailable verses, when a paused
+# listener changes voices. Queue indexes alone differ between narrators.
+s = change(s, 'async function start(failed=null){', '''async function start(failed=null,point=null){
+  if(point)failed=point.selection;''')
+s = change(s, 'for(const verse of selection){', 'for(const [ordinal,verse] of selection.entries()){')
+s = change(s, 'queue.push({...verse,file})', 'queue.push({...verse,file,ordinal})')
+s = change(s, 'run={queue,missing,offline,live,', 'run={selection,queue,missing,offline,live,')
+s = change(s, '''if(!queue.length){finish(run);return}
+   await advance(0);''', '''if(!point){
+    if(!queue.length){finish(run);return}
+    await advance(0);
+    return;
+   }
+   const position=queue.findIndex(verse=>verse.ordinal>=point.ordinal);
+   if(position<0){
+    cancel('No remaining verses are available with this voice. Choose another narrator.');
+    heldVoice=point;
+    render();
+    return;
+   }
+   if(queue[position].ordinal===point.ordinal)run.resumeFraction=point.fraction;
+   await advance(position);''')
+s = change(s, 'retry=()=>start(failed);', 'heldVoice=point;retry=()=>start(failed,point);')
+s = change(s, 'function clearClip(){', '''function clearClip(){
+  audio.onloadedmetadata=null;''')
+s = change(s, 'const verse=session.queue[i],next=', '''const fraction=session.resumeFraction;
+   session.resumeFraction=0;
+   const verse=session.queue[i],next=''')
+s = change(s, 'audio.src=clipUrl;', '''if(fraction>0){
+    audio.onloadedmetadata=()=>{
+     audio.onloadedmetadata=null;
+     if(run!==session||turn!==session.turn||current!==verse)return;
+     if(Number.isFinite(audio.duration))audio.currentTime=fraction*audio.duration;
+    };
+   }
+   audio.src=clipUrl;''')
+s = change(s, "function cancel(status=''){", """let heldVoice=null;
+ function holdVoice(){
+  if(heldVoice)return;
+  if(!run||!['playing','loading','paused'].includes(mode)){cancel();return}
+  const verse=run.queue[run.position];
+  if(!verse){cancel();return}
+  const fraction=current&&Number.isFinite(audio.duration)&&audio.duration>0
+   ?Math.min(0.999,Math.max(0,audio.currentTime/audio.duration)):0;
+  const point={selection:run.selection,ordinal:verse.ordinal,fraction,label:verse.label};
+  cancel();
+  heldVoice=point;
+  mode='paused';
+  message='Paused. Resume with the selected voice.';
+  render();
+ }
+ element('pocketSettings').addEventListener('beforevoicesetup',holdVoice);
+ function cancel(status=''){
+  heldVoice=null;""")
+s = change(s, "  play.textContent=mode==='paused'?", """  if(heldVoice){
+   element('audioSummary').textContent=heldVoice.label+' · Paused';
+   play.textContent='Resume';
+   play.disabled=false;
+   element('audioStop').disabled=false;
+   element('audioPrevious').disabled=element('audioNext').disabled=true;
+   element('audioRetry').hidden=true;
+   timeline();
+   return;
+  }
+  play.textContent=mode==='paused'?""")
+s = change(s, 'play.onclick=()=>{', '''play.onclick=()=>{
+  if(heldVoice){void start(null,heldVoice);return}''')
+s = change(s, """localStorage.setItem('lab-narrator',narrator.value);
+  cancel();""", """localStorage.setItem('lab-narrator',narrator.value);
+  if(mode==='paused'||heldVoice)holdVoice();
+  else cancel();""")
 (lab/'player.generated.js').write_text(s)
