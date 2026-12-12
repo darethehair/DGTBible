@@ -57,6 +57,37 @@ with sync_playwright() as playwright:
         page.reload()
         page.wait_for_selector('h1:text("John 1:2")')
         assert page.get_attribute('html','data-theme')=='dark'
+        page.click('#aa')
+        widths=[]
+        for choice in ('standard','wide','full'):
+            page.select_option('#width',choice)
+            widths.append(page.locator('main').bounding_box()['width'])
+        if width==1280:
+            assert widths[0]<widths[1]<widths[2]==1280, widths
+        for name in ('original','trans','literal','notes'):
+            page.uncheck(f'[data-layer="{name}"]')
+        assert page.is_disabled('[data-layer="dgt"]')
+        page.keyboard.press('Escape')
+        assert page.locator('article .original,article .trans,article .literal').count()==0
+        assert page.locator('article .dgt').count()==1
+        page.click('[data-layout="parallel"]')
+        assert page.locator('article .dgt').count()==3
+        assert page.locator('article .original').count()==0
+        page.click('[data-layout="read"]')
+        page.click('#aa')
+        page.check('[data-layer="original"]')
+        page.uncheck('[data-layer="dgt"]')
+        page.uncheck('[data-layer="numbers"]')
+        page.keyboard.press('Escape')
+        page.reload()
+        page.wait_for_selector('.verse')
+        assert 'Ἐν' in page.inner_text('article')
+        assert 'beginning' not in page.inner_text('article')
+        assert not page.locator('sup').count()
+        assert page.get_attribute('html','data-width')=='full'
+        page.click('[data-layout="focus"]')
+        assert page.locator('article .dgt').count()==1
+        assert page.locator('article .original').count()==0
         assert not errors, errors
         print(width, 'passed')
         page.close()
