@@ -1,0 +1,41 @@
+(() => {
+ const explore=[...document.querySelectorAll('.lab-tools button')].find(b=>b.textContent==='Explore');
+ const panel=document.getElementById('labPanel');
+ if(!explore||!panel)return;
+ const section=document.createElement('section');
+ section.innerHTML='<details><summary>Statistics</summary><label>Scope <select><option value="verse">Verse</option><option value="selected">Selected passage</option><option value="chapter">Chapter</option><option value="book">Book</option><option value="nt">New Testament</option><option value="bible">Bible (NT only available)</option></select></label><label>Passage <input placeholder="John 1:1–18"></label><label>Compare with (optional) <input placeholder="Romans 1:1–18"></label><button type="button">Calculate</button><div role="status" aria-live="polite"></div></details>';
+ const group=[...panel.querySelectorAll('.lab-group')].find(g=>g.querySelector('#openPlaces'));
+ if(!group)return;group.append(section);
+ const details=section.querySelector('details'),scope=section.querySelector('select'),[passage,compare]=section.querySelectorAll('input'),button=section.querySelector('button'),out=section.querySelector('[role=status]');
+ explore.addEventListener('click',()=>{scope.value=state.mode==='range'?'selected':state.mode==='study'?'verse':'chapter';passage.value=state.mode==='range'?rangeLookup:'';out.replaceChildren();});
+ const cache=new Map();
+ async function calculate(query){
+  const refs=expandScriptureSelection(scriptureSelection(query,books,state.slug),await loadScriptureIndex(),books);
+  const keys=[...new Set(refs.map(r=>r.slug+'/'+r.chapter))];
+  for(let i=0;i<keys.length;i+=8){
+   await Promise.all(keys.slice(i,i+8).map(async key=>{
+    if(cache.has(key))return;
+    const [slug,ch]=key.split('/');
+    const response=await fetch('data/'+slug+'/'+ch.padStart(2,'0')+'.json');
+    if(!response.ok)throw Error('Unavailable chapter '+key);
+    const data=await response.json();cache.set(key,new Map(data.verses.map(v=>[v.v,v])));
+   }));
+  }
+  return DgtStatistics.summarize(refs.map(ref=>({ref,v:cache.get(ref.slug+'/'+ref.chapter).get(ref.verse)})));
+ }
+ button.onclick=async()=>{
+  button.disabled=true;out.textContent='Calculating…';
+  try{
+   const query=scope.value==='selected'?passage.value:scope.value==='verse'?state.book+' '+state.chapter+':'+state.verse:scope.value==='chapter'?state.book+' '+state.chapter:scope.value==='book'?state.book:'NT';
+   const queries=[query,...(compare.value.trim()?[compare.value.trim()]:[])];
+   const results=[];for(const q of queries)results.push(await calculate(q));
+   const table=document.createElement('table');
+   function row(values,head=false){const tr=table.insertRow();for(const value of values){const cell=document.createElement(head?'th':'td');cell.textContent=value;tr.append(cell);}}
+   row(['Statistic',...queries],true);
+   const metrics=[['Verses',s=>s.verses],['Chapters represented',s=>s.chapters],['Greek words',s=>s.counts.greek],['Transliteration words',s=>s.counts.translit],['Literal English words',s=>s.counts.literal],['DGT English words',s=>s.counts.dgt],['Literal / Greek',s=>(s.counts.literal/s.counts.greek).toFixed(2)],['DGT / Greek',s=>(s.counts.dgt/s.counts.greek).toFixed(2)],['Distinct Greek forms',s=>s.uniqueGreek],['Greek words / verse',s=>(s.counts.greek/s.verses).toFixed(1)],['Shortest verse',s=>s.shortest.label+' ('+s.shortest.count+')'],['Longest verse',s=>s.longest.label+' ('+s.longest.count+')'],['Frequent Greek forms',s=>s.frequent.map(([w,n])=>w+' ('+n+')').join(', ')]];
+   for(const [label,fn] of metrics)row([label,...results.map(fn)]);
+   out.replaceChildren(table);
+   if(scope.value==='bible')out.append('Partial coverage: New Testament only.');
+  }catch(e){out.textContent=e.message;}finally{button.disabled=false;cache.clear();}
+ };
+})();
