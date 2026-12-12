@@ -28,6 +28,17 @@
  function syncScope(){passageLabel.hidden=scope.value!=='selected';}
  scope.addEventListener('change',syncScope);explore.addEventListener('click',syncScope);syncScope();
  const cache=new Map();
+ let indexPromise;
+ async function precomputed(){
+  const kind=scope.value;
+  if(!['chapter','book','nt','bible'].includes(kind))return null;
+  try{
+   indexPromise??=fetch('gui-lab/statistics-index.json').then(r=>{if(!r.ok)throw Error('Index unavailable');return r.json()}).catch(e=>{indexPromise=null;throw e});
+   const index=await indexPromise;
+   if(index.schema!==1)return null;
+   return kind==='chapter'?index.chapters[state.slug+'/'+state.chapter]:kind==='book'?index.books[state.slug]:index.nt;
+  }catch{return null}
+ }
  async function calculate(query){
   const refs=expandScriptureSelection(scriptureSelection(query,books,state.slug),await loadScriptureIndex(),books);
   const keys=[...new Set(refs.map(r=>r.slug+'/'+r.chapter))];
@@ -47,7 +58,7 @@
   try{
    const query=scope.value==='selected'?passage.value:scope.value==='verse'?state.book+' '+state.chapter+':'+state.verse:scope.value==='chapter'?state.book+' '+state.chapter:scope.value==='book'?state.book:'NT';
    const queries=[query];
-   const results=[];for(const q of queries)results.push(await calculate(q));
+   const results=[];for(const q of queries)results.push(await precomputed() || await calculate(q));
    const table=document.createElement('table');
    function row(values,head=false){const tr=table.insertRow();for(const value of values){const cell=document.createElement(head?'th':'td');cell.textContent=value;tr.append(cell);}}
    row(['Statistic',...queries],true);

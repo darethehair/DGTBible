@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
+node "$root/gui-lab/build-statistics.mjs"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git init -q "$work/upstream"
