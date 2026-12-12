@@ -8,13 +8,13 @@
 (()=>{try{const saved=localStorage.getItem('dgt-theme')||'system';const dark=saved==='dark'||(saved==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.dataset.themePreference=saved}catch{}})();
 </script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css"><title>DGTBible · Controls lab v0.3.9</title>
+<link rel="stylesheet" href="style.css"><title>DGTBible · Controls lab v0.3.10</title>
 <link rel="stylesheet" href="gui-lab/controls.css?v=0.3.3"><style>html[data-width="wide"] body>main{max-width:min(100%,max(900px,80vw))}html[data-width="full"] body>main{max-width:none}html[data-width="wide"] body>header{padding-inline:max(1rem,min(10vw,calc((100% - 900px)/2)))}html[data-width="full"] body>header{padding-inline:1.2rem}html[data-width="wide"] .audio-panel{max-width:min(100%,max(690px,80vw))}html[data-width="full"] .audio-panel{max-width:100%}</style><script>
 (()=>{const key='dgt-width', root=document.documentElement;let width='standard';try{width=localStorage.getItem(key)||width}catch{};if(!['standard','wide','full'].includes(width))width='standard';root.dataset.width=width;document.addEventListener('DOMContentLoaded',()=>{const select=document.getElementById('widthSelect');select.value=width;select.addEventListener('change',()=>{root.dataset.width=select.value;try{localStorage.setItem(key,select.value)}catch{}})})})();
 </script>
 </head>
 <body>
-<header><div class="brand"><div class="mark">DGT</div><div><div class="title-row"><h1>DGTBible</h1><span id="appVersion" class="app-version"></span><span class="app-version">Lab v0.3.9</span><span id="version-status" hidden aria-live="polite" style="font:normal .75rem system-ui;margin-inline:.5rem"><style>#version-status button{margin-inline:.4rem;padding:.2rem .5rem;font:inherit}</style></span></div><p>Direct translation from the biblical languages</p></div></div></header>
+<header><div class="brand"><div class="mark">DGT</div><div><div class="title-row"><h1>DGTBible</h1><span id="appVersion" class="app-version"></span><span class="app-version">Lab v0.3.10</span><span id="version-status" hidden aria-live="polite" style="font:normal .75rem system-ui;margin-inline:.5rem"><style>#version-status button{margin-inline:.4rem;padding:.2rem .5rem;font:inherit}</style></span></div><p>Direct translation from the biblical languages</p></div></div></header>
 <main>
 <section class="lookup">
   <form id="refForm"><label for="ref">Verse lookup</label><div class="search"><input id="ref" placeholder="Enter a scripture reference" autocomplete="off" spellcheck="false"><button>Go</button></div></form>
@@ -209,7 +209,7 @@
 <section class="about"><h2>About this experiment</h2><p>DGTBible is an experimental original-language study Bible. The English DGT text is translated directly from Greek with AI assistance rather than revised from an existing English Bible. The embedded New Testament base text is the SBL Greek New Testament (SBLGNT), used under CC BY 4.0. Difficult readings are intended to be checked against modern critical editions and manuscript evidence.</p></section>
 </main>
 <footer class="project-footer">Experimental study edition · DGTBible · Created by <a href="https://github.com/darethehair" target="_blank" rel="noopener noreferrer">Darethehair</a> with assistance from ChatGPT · <a href="https://github.com/darethehair/DGTBible" target="_blank" rel="noopener noreferrer">GitHub repository</a> · <a href="https://darethehair.github.io/DGTBible-OT/" target="_blank" rel="noopener noreferrer">Old Testament app</a></footer>
-<aside id="audioDock" class="audio-dock" aria-label="Recorded Scripture audio" hidden>
+<aside id="audioDock" class="audio-dock" aria-label="Scripture narration" hidden>
  <details id="audioPanel" class="audio-panel">
   <summary>Narration <span id="audioSummary"></span></summary>
   <div class="audio-content">
@@ -217,7 +217,7 @@
     <label>Passage <input id="audioPassage" autocomplete="off" spellcheck="false" placeholder="John 1:1–10 or NT"></label>
     <label>Narrator <select id="audioNarrator"></select></label>
    </div>
-   <button type="button" id="pocketSettings" hidden>Voice settings</button><p id="audioAvailability" class="audio-message"></p><p class="audio-message"><a href="NOTICE.md#neural-speech" target="_blank" rel="noopener">Live speech model credits and licenses</a> · <a href="pronunciation-lab/english.html" target="_blank" rel="noopener">English voice experiment</a></p>
+   <button type="button" id="pocketSettings" hidden>Live voice settings</button><p id="audioAvailability" class="audio-message"></p><p class="audio-message"><a href="NOTICE.md#neural-speech" target="_blank" rel="noopener">Live speech model credits and licenses</a> · <a href="pronunciation-lab/english.html" target="_blank" rel="noopener">English voice experiment</a></p>
    <div class="audio-controls">
     <button id="audioPrevious" type="button" aria-label="Previous audio verse" disabled>‹</button>
     <button id="audioPlay" type="button">Play</button>
@@ -247,7 +247,7 @@
 <script src="narrator-registry.js" defer></script>
 <script src="audio-storage.js" defer></script>
 <script src="gui-lab/pocket.js?v=039" defer></script>
-<script src="gui-lab/player.generated.js?v=0.3.3" defer></script>
+<script src="gui-lab/player.generated.js?v=0.3.10" defer></script>
 <script src="offline-audio.js" defer></script>
 <script src="vendor/zip-native.min.js" defer></script>
 <script src="narrator-packages.js" defer></script>
@@ -263,7 +263,7 @@
 <script src="geography/verse-links.js" defer></script>
 <script src="app.js" defer></script>
 <script src="concordance.js" defer></script>
-<script defer src="gui-lab/reader.js?v=0.3.3"></script>
+<script defer src="gui-lab/reader.js?v=0.3.10"></script>
 <script defer src="gui-lab/statistics.js?v=1"></script>
 <script defer src="gui-lab/statistics-ui.js?v=4"></script>
 <dialog id="voiceDialog" aria-label="Live English voice"><div class="lab-head"><h2>Live English</h2><button type="button" class="ghost" id="voiceClose">Done</button></div><div id="pocketHost"></div></dialog>
