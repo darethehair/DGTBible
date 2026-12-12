@@ -4,10 +4,31 @@
  if(!explore||!panel)return;
  const section=document.createElement('section');
  section.innerHTML='<details><summary>Statistics</summary><label>Scope <select><option value="verse">Verse</option><option value="selected">Selected passage</option><option value="chapter">Chapter</option><option value="book">Book</option><option value="nt">New Testament</option><option value="bible">Bible (NT only available)</option></select></label><label>Passage <input placeholder="John 1:1–18"></label><label>Compare with (optional) <input placeholder="Romans 1:1–18"></label><button type="button">Calculate</button><div role="status" aria-live="polite"></div></details>';
+ 
+ const style=document.createElement('style');
+ style.textContent=`
+ #labPanel .stats-panel{width:100%;flex-basis:100%;margin-top:.6rem}
+ .stats-panel details>summary{font-weight:600;padding:.65rem 0;cursor:pointer}
+ .stats-panel label{display:flex;flex-direction:column;gap:.35rem;margin:.65rem 0;font-size:.85rem}
+ .stats-panel input,.stats-panel select{width:100%;box-sizing:border-box;padding:.55rem .7rem;font:inherit;border:1px solid currentColor;border-radius:.5rem;background:transparent;color:inherit}
+ .stats-panel button{padding:.55rem 1rem;margin:.5rem 0}
+ .stats-panel table{width:100%;border-collapse:collapse;margin-top:1rem;font-size:.9rem;table-layout:fixed}
+ .stats-panel th,.stats-panel td{padding:.55rem .4rem;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);text-align:right;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .stats-panel th:first-child,.stats-panel td:first-child{text-align:left;width:40%;font-weight:500}
+ .stats-panel th{font-weight:650}
+ .stats-panel tr:last-child td:not(:first-child){text-align:left;line-height:1.6}
+ .stats-panel [hidden]{display:none!important}
+ `;document.head.append(style);
+ section.className='stats-panel';
  const group=[...panel.querySelectorAll('.lab-group')].find(g=>g.querySelector('#openPlaces'));
  if(!group)return;group.append(section);
  const details=section.querySelector('details'),scope=section.querySelector('select'),[passage,compare]=section.querySelectorAll('input'),button=section.querySelector('button'),out=section.querySelector('[role=status]');
  explore.addEventListener('click',()=>{scope.value=state.mode==='range'?'selected':state.mode==='study'?'verse':'chapter';passage.value=state.mode==='range'?rangeLookup:'';out.replaceChildren();});
+ const passageLabel=passage.closest('label'),compareLabel=compare.closest('label');
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='ghost';toggle.textContent='Compare passages';compareLabel.before(toggle);compareLabel.hidden=true;
+ toggle.onclick=()=>{compareLabel.hidden=!compareLabel.hidden;toggle.textContent=compareLabel.hidden?'Compare passages':'Remove comparison';if(compareLabel.hidden)compare.value='';else compare.focus();};
+ function syncScope(){passageLabel.hidden=scope.value!=='selected';}
+ scope.addEventListener('change',syncScope);explore.addEventListener('click',syncScope);syncScope();
  const cache=new Map();
  async function calculate(query){
   const refs=expandScriptureSelection(scriptureSelection(query,books,state.slug),await loadScriptureIndex(),books);
