@@ -17,7 +17,7 @@ with sync_playwright() as w:
         page.set_default_timeout(60000)
         page.goto(sys.argv[1]+"#john.1.1",wait_until="domcontentloaded")
         page.wait_for_selector("#greek .align-token")
-        assert "Lab v0.3.0" in page.inner_text("header")
+        assert "Lab v0.3.1" in page.inner_text("header")
         assert "In the beginning" in page.inner_text("#english")
         assert page.locator(".mode-switch button").count()==4
         assert page.evaluate("document.body.scrollWidth")<=width
