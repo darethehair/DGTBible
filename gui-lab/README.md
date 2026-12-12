@@ -1,6 +1,6 @@
 # DGTBible reader review · 12 December 2026
 
-[Open the NT controls lab v0.3.2](https://darethehair.github.io/DGTBible/reader-lab.html)
+[Open the NT controls lab v0.3.3](https://darethehair.github.io/DGTBible/reader-lab.html)
 
 ## Current direction
 
@@ -48,7 +48,7 @@ Each row needs a production comparison before integration. The lab covers a subs
 | Appearance | System/light/dark, widths, script-specific local fonts and sizes, preview, reset and verse numbers | Aa with immediate preview |
 | Accessibility | Verify labels, focus return, Escape, keyboard-only word selection, screen reader order, RTL, zoom, contrast, reduced motion and touch without hover | Shared native controls. Use text alongside ambiguous icons |
 
-## Live narration in v0.3.2
+## Live narration in v0.3.3
 
 Choose Listen → Live English · PocketTTS, enter a passage and press Play. First use downloads about 179 MB. Voice settings provides the same device check, model loader and personal recording controls as the streaming experiment. To pick a built-in voice first, load the model there. For a personal voice, expand Personal voice and confirm permission, then record, import or use a saved recording. Cloning loads an additional encoder of about 39 MB. The streaming experiment and reader use the same single local reference recording and risk history. Saving a new recording replaces the existing one. Restore explicitly after reload. Model and voice quality should be checked on real devices.
 
