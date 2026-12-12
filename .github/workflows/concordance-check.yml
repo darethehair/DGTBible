@@ -18,6 +18,7 @@ jobs:
       - run: python scripts/audit-lexical-coverage.py
       - run: git clone --depth 1 --branch 6.12 https://github.com/morphgnt/sblgnt.git "$RUNNER_TEMP/morphgnt"
       - run: python scripts/audit-independent-lexical-evidence.py "$RUNNER_TEMP/morphgnt"
+      - run: python scripts/audit-lexical-dictionary-evidence.py
       - run: node --check concordance.js
       - run: node --check app.js
       - run: node --check sw.js
@@ -28,3 +29,4 @@ jobs:
             concordance-index.json
             lexical-coverage-audit.json
             lexical-independent-evidence.json
+            lexical-dictionary-evidence.json
