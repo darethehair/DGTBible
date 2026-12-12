@@ -46,9 +46,14 @@ s = change(s, "if(!text)throw Error('Greek verse unavailable');",
 s = change(s, 'Greek chapter unavailable', 'Chapter unavailable')
 s = change(s, "const preferred=narrator.value||localStorage.getItem('dgt-audio-narrator');",
            "const preferred=narrator.value||localStorage.getItem('lab-narrator')||localStorage.getItem('dgt-audio-narrator');")
+s = change(s, 'narrator.replaceChildren(...registry.list().map(({id,name})=>new Option(name,id)));',
+           """const liveGroup=document.createElement('optgroup'), recordedGroup=document.createElement('optgroup');
+  liveGroup.label='Live narration';recordedGroup.label='Prerecorded narration';
+  liveGroup.append(new Option('English',POCKET_ID),new Option('Greek',LIVE_GREEK.id));
+  for(const {id,name} of registry.list())if(!isLabLive(id))recordedGroup.append(new Option(name,id));
+  narrator.replaceChildren(liveGroup,recordedGroup);""")
 s = change(s, "narrator.value=registry.get(preferred)?preferred:'02';",
-           """narrator.add(new Option('English — live PocketTTS',POCKET_ID));
-  narrator.value=preferred===POCKET_ID||registry.get(preferred)?preferred:'02';""")
+           "narrator.value=preferred===POCKET_ID||registry.get(preferred)?preferred:'02';")
 s = change(s,"localStorage.setItem('dgt-audio-narrator'", "localStorage.setItem('lab-narrator'")
 s = change(s, 'if(narrator.value===LIVE_GREEK.id)availability',
            """if(narrator.value===POCKET_ID)availability.textContent=count.toLocaleString()+' verses · live English · first download ~179 MB';
