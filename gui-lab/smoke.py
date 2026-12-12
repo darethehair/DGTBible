@@ -17,7 +17,7 @@ with sync_playwright() as w:
         page.set_default_timeout(60000)
         page.goto(sys.argv[1]+"#john.1.1",wait_until="domcontentloaded")
         page.wait_for_selector("#greek .align-token")
-        assert "Lab v0.3.3" in page.inner_text("header")
+        assert "Lab v0.3.10" in page.inner_text("header")
         assert "In the beginning" in page.inner_text("#english")
         assert page.locator(".mode-switch button").count()==4
         assert page.evaluate("document.body.scrollWidth")<=width
@@ -69,7 +69,11 @@ with sync_playwright() as w:
             page.wait_for_selector("#labPanel",state="hidden")
         page.evaluate("window.scrollTo(0,0)")
         page.click('.lab-tools button:text("Listen")')
-        page.click('button:text("Live English")')
+        page.click('#openAudio')
+        assert page.locator('#audioNarrator optgroup').count()==2
+        assert page.locator('#audioNarrator optgroup[label="Live narration"] option').count()==2
+        assert page.locator('#audioNarrator optgroup[label="Prerecorded narration"] option').count()>=3
+        page.select_option('#audioNarrator','live-english')
         assert page.input_value('#audioNarrator')=='live-english'
         page.select_option('#audioRate','0.8')
         page.select_option('#audioNarrator','live-greek')
