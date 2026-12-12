@@ -120,7 +120,7 @@ def build():
                         coverage["partial_conflicts"] += 1
                         continue
                     code = a.get("strongs", "")
-                    if a.get("synthetic") or not isinstance(code, str) or not re.fullmatch(r"G\d{4}[A-Za-z]?", code):
+                    if a.get("synthetic") or not isinstance(code, str) or not re.fullmatch(r"G\d{4,5}[A-Za-z]?", code):
                         continue
                     coverage["lexical_tokens"] += 1
                     if not full: coverage["partial_recovered_tokens"] += 1
