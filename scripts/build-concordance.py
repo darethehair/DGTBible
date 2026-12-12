@@ -154,7 +154,7 @@ def build(apply_recovery=True):
                         continue
                     assert pos not in existing and form(b["text"]) == form(row["word"]), key
                     code,morph = row["id"],row["morph"]
-                    assert re.fullmatch(r"G\d{4,5}",code) and morph and row["support"] >= 2, key
+                    assert re.fullmatch(r"G\d{4,5}",code) and morph and (row["support"] >= 2 or (row["support"] >= 1 and row.get("dictionaryConfirmed") is True)), key
                     used.add(key)
                     if ((b.get("strongs") and b["strongs"] != code) or
                         (b.get("morph") and b["morph"] != morph)):
