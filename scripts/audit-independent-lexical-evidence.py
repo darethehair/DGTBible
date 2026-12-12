@@ -51,7 +51,7 @@ from functools import lru_cache
 def chapter_verses(slug,ch):
     return {int(v['v']):v for v in c.read(ROOT/'data'/slug/f'{ch:02}.json')['verses']}
 
-index = c.build()
+index = c.build(apply_recovery=False)
 support = defaultdict(lambda: defaultdict(list))
 for ri,(slug,ch,v,_) in enumerate(index["refs"]):
     src = verses.get((slug,ch,v),[])
