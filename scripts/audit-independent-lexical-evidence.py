@@ -46,14 +46,18 @@ print("INDEPENDENT EVIDENCE",dict(counts))
 # Crosswalk from independently parsed occurrences with existing verified IDs.
 # Require exact full verse agreement and exact lemma, POS and parse, plus
 # exact surface form. Report conflicts instead of choosing the majority.
+from functools import lru_cache
+@lru_cache(maxsize=2)
+def chapter_verses(slug,ch):
+    return {int(v['v']):v for v in c.read(ROOT/'data'/slug/f'{ch:02}.json')['verses']}
+
 index = c.build()
 support = defaultdict(lambda: defaultdict(list))
 for ri,(slug,ch,v,_) in enumerate(index["refs"]):
     src = verses.get((slug,ch,v),[])
     if not src:
         continue
-    chapter = c.read(ROOT/"data"/slug/f"{ch:02}.json")
-    verse = next(x for x in chapter["verses"] if int(x["v"]) == v)
+    verse = chapter_verses(slug,ch)[v]
     greek = verse["alignment"]["greek"]
     if [c.form(t["text"]) for t in greek] != [c.form(t[0]) for t in src]:
         continue
