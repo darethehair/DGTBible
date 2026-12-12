@@ -47,3 +47,20 @@ html:has(#labPanel[open]) {overflow:hidden}
 #voiceDialog::backdrop {background:#0007}
 #pocketHost {padding:1rem}
 #pocketSettings[hidden] {display:none}
+.chapter-title-row {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.4rem .8rem;
+  margin:.1rem 0 .55rem;
+}
+.chapter-title-row h2 {margin:0;overflow-wrap:anywhere}
+#chapterTimelineLink {
+  font:600 .85rem system-ui,sans-serif;
+  padding:.4rem .7rem;
+  text-decoration:none;
+}
+#chapterTimelineLink:is(:hover,:focus-visible) {border-color:var(--accent)}
+@media(pointer:coarse){
+  #chapterTimelineLink {padding-block:.7rem}
+}

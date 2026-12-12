@@ -17,7 +17,7 @@ with sync_playwright() as w:
         page.set_default_timeout(60000)
         page.goto(sys.argv[1]+"#john.1.1",wait_until="domcontentloaded")
         page.wait_for_selector("#greek .align-token")
-        assert "Lab v0.3.2" in page.inner_text("header")
+        assert "Lab v0.3.3" in page.inner_text("header")
         assert "In the beginning" in page.inner_text("#english")
         assert page.locator(".mode-switch button").count()==4
         assert page.evaluate("document.body.scrollWidth")<=width
@@ -85,6 +85,20 @@ with sync_playwright() as w:
         assert page.eval_on_selector('#voiceDialog','d=>d.scrollWidth<=d.clientWidth+1')
         page.click('#voiceClose')
         assert not downloads,downloads
+        page.click('#audioHide')
+        page.click('[data-mode="chapter"]')
+        assert not page.is_visible('#chapterTimelineLink')
+        page.click('.lab-tools button:text("Explore")')
+        page.get_by_label('Show historical timeline',exact=False).check()
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#chapterTimelineLink')
+        title=page.locator('#chapterHeading').bounding_box()
+        link=page.locator('#chapterTimelineLink').bounding_box()
+        layers=page.locator('#chapterView .layer-toggles').bounding_box()
+        assert link['x']>=title['x']+title['width']
+        assert abs(link['y']+link['height']/2-title['y']-title['height']/2)<2
+        assert link['y']+link['height']<=layers['y']
+        assert 'timeline/index.html?ref=' in page.get_attribute('#chapterTimelineLink','href')
         assert not errors,errors
         print(width,top,"passed")
         page.close()
