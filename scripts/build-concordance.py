@@ -155,9 +155,12 @@ def build(apply_recovery=True):
                     assert pos not in existing and form(b["text"]) == form(row["word"]), key
                     code,morph = row["id"],row["morph"]
                     assert re.fullmatch(r"G\d{4,5}",code) and morph and row["support"] >= 2, key
-                    assert not b.get("strongs") or b["strongs"] == code, key
-                    assert not b.get("morph") or b["morph"] == morph, key
                     used.add(key)
+                    if ((b.get("strongs") and b["strongs"] != code) or
+                        (b.get("morph") and b["morph"] != morph)):
+                        print("RECOVERY DEFERRED", key, "authored metadata conflict", b.get("strongs"), b.get("morph"), code, morph)
+                        coverage["crosswalk_deferred_conflicts"] += 1
+                        continue
                     coverage["lexical_tokens"] += 1
                     coverage["crosswalk_recovered_tokens"] += 1
                     lexical_positions.setdefault(ri,{}).setdefault(code,[]).append(pos)
