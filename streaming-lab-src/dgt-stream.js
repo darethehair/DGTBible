@@ -7,7 +7,7 @@ let engine=null,player=null,busy=false,recording=false,cloned=false,cancelled=fa
 const status=t=>$('status').textContent=t,voiceStatus=t=>$('voiceStatus').textContent=t;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const threads=()=>crossOriginIsolated?Math.min(4,Math.max(1,(navigator.hardwareConcurrency||2)-1)):1;
-function controls(){profileSelect.disabled=busy||recording;profileName.disabled=busy||recording;rename.disabled=busy||recording||!savedReference; $('load').disabled=busy||recording||!!engine||!risk||risk.level==='unsupported'||(risk.level==='high'&&!$('overrideRisk').checked);$('language').disabled=busy||recording||!!engine;$('voice').disabled=busy||recording||!engine;$('sample').disabled=busy||recording;$('custom').disabled=busy||recording;$('play').disabled=busy||recording||!engine;$('pause').disabled=!player||cancelled;$('pause').textContent=paused?'Resume':'Pause';$('stop').disabled=!player||cancelled;$('record').disabled=busy||recording||!engine||!$('consent').checked;$('endRecord').disabled=!recording;$('file').disabled=busy||recording||!engine||!$('consent').checked;$('restore').disabled=busy||recording||!engine||!$('consent').checked;$('forget').disabled=busy||recording;$('consent').disabled=busy||recording;$('remember').disabled=busy||recording;$('mode').disabled=busy||recording||!!engine;$('preflight').disabled=busy||recording;$('overrideRisk').disabled=busy||recording||!!engine;$('forgetRisk').disabled=busy||recording||!!engine;$('export').disabled=busy||recording||!$('consent').checked||(!reference&&!savedReference);$('recordHint').textContent=!engine?'Load the model first.':!$('consent').checked?'Confirm voice permission to enable recording.':'Record 10–20 seconds of clear speech, or import a recording.';}
+function controls(){profileSelect.disabled=busy||recording;profileName.disabled=busy||recording;rename.disabled=busy||recording||!savedReference; $('load').disabled=busy||recording||!!engine||!risk||risk.level==='unsupported'||(risk.level==='high'&&!$('overrideRisk').checked);$('language').disabled=busy||recording||!!engine;$('voice').disabled=busy||recording||!engine;$('sample').disabled=busy||recording;$('custom').disabled=busy||recording;$('play').disabled=busy||recording||!engine;$('pause').disabled=!player||cancelled;$('pause').textContent=paused?'Resume':'Pause';$('stop').disabled=!player||cancelled;$('record').disabled=busy||recording||!engine||!$('consent').checked;$('endRecord').disabled=!recording;$('file').disabled=busy||recording||!engine||!$('consent').checked;$('restore').disabled=busy||recording||!engine||!$('consent').checked||!savedReference;$('forget').disabled=busy||recording||!savedReference;$('consent').disabled=busy||recording;$('remember').disabled=busy||recording;$('mode').disabled=busy||recording||!!engine;$('preflight').disabled=busy||recording;$('overrideRisk').disabled=busy||recording||!!engine;$('forgetRisk').disabled=busy||recording||!!engine;$('export').disabled=busy||recording||!$('consent').checked||(!reference&&!savedReference);$('recordHint').textContent=!engine?'Load the model first.':!$('consent').checked?'Confirm voice permission to enable recording.':'Record 10–20 seconds of clear speech, or import a recording.';}
 function setBusy(v){busy=v;controls();}
 $('device').textContent='Cross-origin isolation: '+(crossOriginIsolated?'yes':'no (single-thread fallback)')+' · WASM threads requested: '+threads()+' · reported logical CPUs: '+(navigator.hardwareConcurrency||'unknown');
 function progress(stage,p){status(stage+' · '+(p.total?Math.round(100*p.loaded/p.total)+'%':Math.round(p.loaded/1048576)+' MiB'));}
@@ -32,7 +32,20 @@ profileName.placeholder='New voice name';profileName.maxLength=80;
 profileSelect.setAttribute('aria-label','Saved personal voice');
 profileName.setAttribute('aria-label','New voice name');
 const rename=document.createElement('button');rename.textContent='Rename selected voice';
-$('restore').before(profileName,profileSelect,rename);
+const savedGroup=document.createElement('div'),newGroup=document.createElement('div');
+const heading=t=>{const h=document.createElement('h3');h.textContent=t;return h};
+const actions=document.createElement('div');
+actions.append($('restore'),rename,$('export'),$('forget'));
+savedGroup.append(heading('My saved voices'),profileSelect,actions);
+const rememberLabel=$('remember').closest('label')||$('remember');
+const fileLabel=$('file').closest('label')||$('file');
+const anchor=$('recordHint');
+anchor.before(savedGroup,newGroup);
+newGroup.append(heading('Add a new voice'),profileName,rememberLabel,anchor,$('record'),$('endRecord'),fileLabel);
+$('remember').checked=true;
+$('restore').textContent='Use voice';rename.textContent='Rename';$('export').textContent='Export';$('forget').textContent='Delete';
+profileName.style.width='100%';profileName.style.padding='.5rem';
+
 let profiles=[];
 async function refreshProfiles(preferred){
  const legacy=await store('readonly',s=>s.get('reference'));
@@ -43,7 +56,7 @@ async function refreshProfiles(preferred){
   await store('readwrite',s=>s.delete('reference'));
  }
  const selected=preferred||profileSelect.value;
- profileSelect.replaceChildren(...profiles.map(p=>new Option(p.name,p.id)));
+ profileSelect.replaceChildren(...(profiles.length?profiles.map(p=>new Option(p.name,p.id)):[new Option('No saved voices','')]));
  if(profiles.some(p=>p.id===selected))profileSelect.value=selected;
  savedReference=profiles.length>0;controls();
 }
@@ -66,7 +79,7 @@ $('consent').onchange=controls;
 $('record').onclick=async()=>{try{recording=true;controls();await rec.start();voiceStatus('Recording… speak naturally.');recordTimer=setTimeout(()=>{if(recording)void finishRecording();},20000);}catch(e){rec.release();recording=false;controls();voiceStatus(e.message);}};
 async function finishRecording(){if(!recording)return;recording=false;clearTimeout(recordTimer);setBusy(true);try{const r=await rec.stop();await adopt(r.blob);}catch(e){rec.release();voiceStatus(e.message);}finally{setBusy(false);}}
 $('endRecord').onclick=finishRecording;
-$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;setBusy(true);try{if(file.name.toLowerCase().endsWith('.dgtvoice')){
+$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;if(!profileName.value.trim())profileName.value=file.name.replace(/\.[^.]+$/,'');setBusy(true);voiceStatus('Importing and encoding voice…');try{if(file.name.toLowerCase().endsWith('.dgtvoice')){
  if(file.size>40*1024*1024+8192)throw Error('Profile too large.');
  const header=await file.slice(0,8192).text();
  const end=header.indexOf('\n');if(end<0)throw Error('Invalid profile header.');
