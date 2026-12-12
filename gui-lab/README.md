@@ -1,6 +1,10 @@
 # DGTBible reader review · 12 December 2026
 
-[Try the lab](https://darethehair.github.io/DGTBible/gui-lab/) · v0.1.1
+[Try the lab](https://darethehair.github.io/DGTBible/gui-lab/) · v0.1.2
+
+## Appearance controls
+
+Open **Aa** for Standard, Wide or Full width, System, White or Dark theme, font and size. Narrow screens use the available space. Original, transliteration, literal English and DGT choices are saved independently for NT, MT and LXX. Read keeps its own choices, including verse numbers. Parallel and Focus share a study selection. NT notes can be hidden. Select another text before turning off the last visible one.
 
 ## First visit
 
