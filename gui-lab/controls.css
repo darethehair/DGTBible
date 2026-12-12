@@ -77,3 +77,6 @@ html:has(#labPanel[open]) {overflow:hidden}
  .verse-nav,.chapter-nav {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
  .verse-nav button,.chapter-nav button {min-width:0;overflow-wrap:anywhere;padding-inline:.35rem}
 }
+
+/* Align the two Listen actions on the same baseline, including on touch screens. */
+.lab-group #openAudio,.lab-group #pocketSettings {box-sizing:border-box;vertical-align:middle;height:42px;min-height:42px;margin:0 .45rem .6rem 0;padding:.45rem .7rem;font:600 .9rem system-ui,sans-serif;line-height:1.2}
