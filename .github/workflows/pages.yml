@@ -240,15 +240,32 @@ jobs:
           python scripts/build-nt-atlas-relief.py
           node --check geography/nt-atlas-data.mjs
           node geography/test-nt-atlas.mjs
-      - name: Verify geography in actual browser before deploying
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build independent streaming speech lab
+        run: bash scripts/build-streaming-lab.sh
+      - name: Prepare browser regression runtime
+        timeout-minutes: 5
         run: |
           npm install --prefix "$RUNNER_TEMP/dgt-browser" playwright@1.57.0
           "$RUNNER_TEMP/dgt-browser/node_modules/.bin/playwright" install --with-deps chromium firefox
           python -m http.server 8765 > "$RUNNER_TEMP/dgt-server.log" 2>&1 &
-          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node geography/browser-test.cjs
-          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-quick-word-browser.cjs
-          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-word-map-modes.cjs
-          NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-nt-lexicon-browser.cjs
+          for i in {1..30}; do if curl -fsS http://localhost:8765/ >/dev/null; then exit 0; fi; sleep 1; done
+          cat "$RUNNER_TEMP/dgt-server.log"
+          exit 1
+      - name: Verify geography atlas in browser
+        timeout-minutes: 5
+        run: NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" timeout --kill-after=10s 180s node geography/browser-test.cjs
+      - name: Verify quick word study in browser
+        timeout-minutes: 5
+        run: NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" timeout --kill-after=10s 180s node scripts/test-quick-word-browser.cjs
+      - name: Verify map modes in Chromium and Firefox
+        timeout-minutes: 5
+        run: NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" timeout --kill-after=10s 180s node scripts/test-word-map-modes.cjs
+      - name: Verify lexicon and offline reader in browser
+        timeout-minutes: 5
+        run: NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" timeout --kill-after=10s 240s node scripts/test-nt-lexicon-browser.cjs
       - name: Cache pinned manuscript line index
         id: manuscript-cache
         uses: actions/cache@v4
@@ -261,6 +278,7 @@ jobs:
       - name: Verify NT manuscript index
         run: python scripts/build-sinaiticus-index.py --verify
       - name: Test manuscript passage range in browser
+        timeout-minutes: 5
         run: NODE_PATH="$RUNNER_TEMP/dgt-browser/node_modules" node scripts/test-manuscript-range-browser.cjs
       - name: Package standalone neural pronunciation experiment
         run: |
@@ -278,11 +296,6 @@ jobs:
           test -s pronunciation-lab/runtime/ort-wasm-simd-threaded.mjs
           test -s pronunciation-lab/runtime/ort-wasm-simd-threaded.wasm
           test -s pronunciation-lab/runtime/LICENSE
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build independent streaming speech lab
-        run: bash scripts/build-streaming-lab.sh
       - uses: actions/configure-pages@v5
       - name: Verify protected data immediately before artifact upload
         run: python "$RUNNER_TEMP/check-reviewed-baseline.py" --root "$GITHUB_WORKSPACE"

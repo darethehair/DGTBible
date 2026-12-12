@@ -1,18 +1,18 @@
 # DGTBible reader review · 12 December 2026
 
-[Open the NT controls lab v0.3.3](https://darethehair.github.io/DGTBible/reader-lab.html)
+[Open the NT controls lab v0.3.12](https://darethehair.github.io/DGTBible/reader-lab.html)
 
 ## Current direction
 
-Keep the production reader's appearance, navigation and Scripture presentation. The previous Read, Parallel and Focus experiment ended with v0.1.2. Its release is preserved in Git. The current lab reorganizes the NT supplementary controls and tests on-device English narration. No OT publication is involved.
+Keep the production reader's appearance, navigation and Scripture presentation. The previous Read, Parallel and Focus experiment ended with v0.1.2. Its release is preserved in Git. The current lab reorganizes the NT supplementary controls and supports experimental on-device English and Greek narration and passage statistics. No OT publication is involved.
 
 | Toolbar | Existing controls |
 |---|---|
 | Appearance | Width, theme, fonts, sizes, continuous verse numbers and preview |
 | Grammar | Highlighting, combined settings, legend and grammar help |
 | Word study | Concordance, search and pick from a verse |
-| Explore | NT World, Places, timeline and the setting for passage timeline links |
-| Listen | Player, speed, offline audio and personal narrators |
+| Explore | NT World, Places, timeline, passage timeline links and statistics |
+| Listen | Unified player, live voice settings and offline audio |
 | Plans | Today’s reading, settings, progress and import/export |
 
 The lab has its own page but uses the same browser origin, reader scripts and storage. Changes to settings, last passage, plans, personal narrators and offline downloads carry over to the normal reader. Use a private window for an independent trial. The lab does not install a separate PWA.
@@ -48,9 +48,9 @@ Each row needs a production comparison before integration. The lab covers a subs
 | Appearance | System/light/dark, widths, script-specific local fonts and sizes, preview, reset and verse numbers | Aa with immediate preview |
 | Accessibility | Verify labels, focus return, Escape, keyboard-only word selection, screen reader order, RTL, zoom, contrast, reduced motion and touch without hover | Shared native controls. Use text alongside ambiguous icons |
 
-## Live narration in v0.3.3
+## Live and recorded narration
 
-Choose Listen → Live English · PocketTTS, enter a passage and press Play. First use downloads about 179 MB. Voice settings provides the same device check, model loader and personal recording controls as the streaming experiment. To pick a built-in voice first, load the model there. For a personal voice, expand Personal voice and confirm permission, then record, import or use a saved recording. Cloning loads an additional encoder of about 39 MB. The streaming experiment and reader use the same single local reference recording and risk history. Saving a new recording replaces the existing one. Restore explicitly after reload. Model and voice quality should be checked on real devices.
+Choose Listen → Open player, select Live English or Live Greek in the Live narration group, enter a passage and press Play. Existing recorded narrators remain in the Prerecorded narration group. First use downloads about 179 MB. Voice settings provides the same device check, model loader and personal recording controls as the streaming experiment. To pick a built-in voice first, load the model there. For a personal voice, expand Personal voice and confirm permission, then record, import or use a saved recording. Cloning loads an additional encoder of about 39 MB. The streaming experiment and reader share local named voice profiles and risk history. Profiles can be saved, imported, exported and deleted; existing recordings remain separate from neural voice profiles. Restore the desired personal voice explicitly after reload. Model and voice quality should be checked on real devices.
 
 Pause, change the narrator or use Voice settings, then press Resume. The lab retains the original selection, rebuilds it for the new voice and seeks to the same fraction of the current verse. Word timing can differ. If the verse is missing, playback skips forward. When nothing remains available, select another narrator. Stop or editing the passage clears the position. Run gui-lab/test-resume.py with the lab URL for a browser regression using local test audio of different durations.
 
@@ -62,8 +62,15 @@ The Pages streaming build runs gui-lab/build-pocket.py to add the reader-only br
 
 NT already persists dgt-audio-narrator, dgt-audio-rate and dgt-audio-scroll. Retain these and separate personal recordings from neural voice profiles. Let the streaming lab own synthesis, profile format and hardware checks. Store profile blobs locally by stable ID in IndexedDB, with export, rename and delete. Keep only small preferences and a compatibility result keyed by engine/model version and backend in settings. Reassess after material changes, allocation failure or explicit retry. A failed check should offer recorded playback and a short explanation. Keep logs and detailed checks in Diagnostics. Test missing profiles, unavailable storage, low memory and switching offline. No profile upload or model startup on opening Scripture.
 
+## Statistics and offline reading
+
+Explore → Statistics supports verse, selected passage, chapter, book and NT scopes. Bible totals are explicitly partial (NT only). Chapter, book and NT summaries are generated during the streaming build; arbitrary selections are calculated from local chapter records. Greek distinct forms are surface forms, not lemmas. Comma-separated duplicate references are counted once. The service worker precaches the lab shell and statistics index; neural speech model downloads remain opt-in. Offline reading does not imply that uninstalled neural voices or undownloaded recordings are available.
+
 ## Verification
 
-Run gui-lab/smoke.py with Python Playwright and the URL of reader-lab.html on a build with generated indexes. Set CHROMIUM for an installed browser executable. The smoke tests use clean contexts and block service workers. Compare reader-lab.html with index.html when upstream markup changes. Keep the lab entry at repository root so references, hash navigation and assets resolve in the same way as production.
+PR #31 passed Chromium at 320, 390, 800 and 1280 CSS pixels and mocked-audio pause/resume tests. PR #32 passed the same suite in Chromium and Firefox, plus indexed/live chapter statistics equality, duplicate-reference handling, 260-chapter coverage and offline restart with statistics. Both passed NT integrity and concordance checks. These are automated checks, not a complete feature-parity certification or physical-device tests. Production replacement remains subject to owner approval.
+
+
+Run gui-lab/smoke.py with Python Playwright and the URL of reader-lab.html on a build with generated indexes. Set BROWSER=firefox to test Firefox, or use the default Chromium. Set CHROMIUM for a custom browser executable. The PR streaming build also runs test-resume.py and test-statistics-offline.py. The smoke tests use clean contexts and block service workers. Compare reader-lab.html with index.html when upstream markup changes. Keep the lab entry at repository root so references, hash navigation and assets resolve in the same way as production.
 
 Before any production switch, record pass/fail for every row on Linux Firefox and Chromium, Pixel 9a and the older Samsung tablet in both orientations. Include 200% zoom, TalkBack, long chapters, cold and warm loads, offline restart, memory use and model failure. Compare against production on the same device. Require unchanged protected bytes, existing repository gates, completed Pages deployment, public version check and explicit owner approval for replacement.
