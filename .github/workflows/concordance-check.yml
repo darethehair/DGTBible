@@ -14,10 +14,14 @@ jobs:
           fetch-depth: 0
       - run: python scripts/preserve-certification.py --check
       - run: python scripts/build-concordance.py
+      - run: python scripts/build-nt-lexicon.py
+      - run: python scripts/audit-lexical-coverage.py
       - run: node --check concordance.js
       - run: node --check app.js
       - run: node --check sw.js
       - uses: actions/upload-artifact@v4
         with:
           name: concordance-index
-          path: concordance-index.json
+          path: |
+            concordance-index.json
+            lexical-coverage-audit.json

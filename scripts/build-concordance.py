@@ -1,8 +1,8 @@
 """Build a derived, read-only NT concordance from protected chapter files.
 
 Exact surface indexes do not depend on lexical metadata. Strong's identifiers
-are admitted only when the entire source verse agrees token-for-token with
-the authored Greek alignment; synthetic tokens and missing IDs are excluded.
+are admitted for exact verse matches or uniquely forced matches in every
+optimal monotone alignment; synthetic tokens and missing IDs are excluded.
 """
 import json
 import re
@@ -27,6 +27,36 @@ def form(s):
 assert form("διʼ") == form("δι᾽") == form("δι’") == form("δι")
 assert form("χωρὶς") == form("χωρίς")
 assert form("δι") != form("δια")
+def forced_matches(authored, source):
+    """Only pairs present in every maximum-length common subsequence.
+
+    A pair is eligible at a particular LCS rank if an optimal alignment can
+    pass through it. If exactly one pair is eligible at that rank, every
+    optimal alignment must contain it. Repeated/ambiguous occurrences are
+    therefore never assigned by an arbitrary tie break.
+    """
+    n,m=len(authored),len(source)
+    pre=[[0]*(m+1) for _ in range(n+1)]
+    suf=[[0]*(m+1) for _ in range(n+1)]
+    for i in range(n):
+        for j in range(m):
+            pre[i+1][j+1]=max(pre[i][j+1],pre[i+1][j],pre[i][j]+int(bool(authored[i]) and authored[i]==source[j]))
+    for i in range(n-1,-1,-1):
+        for j in range(m-1,-1,-1):
+            suf[i][j]=max(suf[i+1][j],suf[i][j+1],suf[i+1][j+1]+int(bool(authored[i]) and authored[i]==source[j]))
+    ranks=defaultdict(list)
+    for i in range(n):
+        for j in range(m):
+            if authored[i] and authored[i]==source[j] and pre[i][j]+1+suf[i+1][j+1]==pre[n][m]:
+                ranks[pre[i][j]].append((i,j))
+    return [pairs[0] for _,pairs in sorted(ranks.items()) if len(pairs)==1]
+
+assert forced_matches(["a","b"],["a","x","b"])==[(0,0),(1,2)]
+assert forced_matches(["a","b"],["a","a","b"])==[(1,2)]
+assert forced_matches(["a","b"],["b","a"])==[]
+assert forced_matches(["a","x","b"],["a","y","b"])==[(0,0),(2,2)]
+assert forced_matches(["a","a"],["a","a"])==[(0,0),(1,1)]
+
 def build():
     books = read(ROOT / "data/books.json")["books"]
     refs, indexes = [], {k: defaultdict(dict) for k in ("english","greek","roman","lexical")}
@@ -72,17 +102,28 @@ def build():
                         add("roman", w, ri, w)
                 source = sources.get(vn, [])
                 coverage["greek_tokens"] += len(greek)
-                if not source or not greek or len(source) != len(greek) or any(
-                    not form(a["original"]) or form(a["original"]) != form(b["text"])
-                    for a, b in zip(source, greek)):
+                authored_forms=[form(t["text"]) for t in greek]
+                source_forms=[form(t["original"]) for t in source]
+                full=bool(source and greek and all(authored_forms) and authored_forms==source_forms)
+                if full:
+                    coverage["matched_verses"] += 1
+                    pairs=list(enumerate(range(len(greek))))
+                else:
                     coverage["unmatched_verses"] += 1
-                    continue
-                coverage["matched_verses"] += 1
-                for pos, (a, b) in enumerate(zip(source, greek)):
+                    pairs=forced_matches(authored_forms,source_forms)
+                for pos, source_pos in pairs:
+                    a,b=source[source_pos],greek[pos]
+                    # Partial matches additionally preserve any existing authored
+                    # ID/morphology agreement. A conflicting tag needs review.
+                    if not full and ((b.get("strongs") and b["strongs"]!=a.get("strongs")) or
+                                     (b.get("morph") and b["morph"]!=a.get("morph"))):
+                        coverage["partial_conflicts"] += 1
+                        continue
                     code = a.get("strongs", "")
                     if a.get("synthetic") or not isinstance(code, str) or not re.fullmatch(r"G\d{4}[A-Za-z]?", code):
                         continue
                     coverage["lexical_tokens"] += 1
+                    if not full: coverage["partial_recovered_tokens"] += 1
                     lexical_positions.setdefault(ri, {}).setdefault(code, []).append(pos)
                     morph = a.get("morph", "")
                     morphology.setdefault(ri, {})[pos] = [code, morph, a.get("gloss", "")]
