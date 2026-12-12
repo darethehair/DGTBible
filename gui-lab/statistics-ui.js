@@ -3,7 +3,7 @@
  const panel=document.getElementById('labPanel');
  if(!explore||!panel)return;
  const section=document.createElement('section');
- section.innerHTML='<details><summary>Statistics</summary><label>Scope <select><option value="verse">Verse</option><option value="selected">Selected passage</option><option value="chapter">Chapter</option><option value="book">Book</option><option value="nt">New Testament</option><option value="bible">Bible (NT only available)</option></select></label><label>Passage <input placeholder="John 1:1–18"></label><label>Compare with (optional) <input placeholder="Romans 1:1–18"></label><button type="button">Calculate</button><div role="status" aria-live="polite"></div></details>';
+ section.innerHTML='<details><summary>Statistics</summary><label>Scope <select><option value="verse">Verse</option><option value="selected">Selected passage</option><option value="chapter">Chapter</option><option value="book">Book</option><option value="nt">New Testament</option><option value="bible">Bible (NT only available)</option></select></label><label>Passage <input placeholder="John 1:1–18"></label><button type="button">Calculate</button><div role="status" aria-live="polite"></div></details>';
  
  const style=document.createElement('style');
  style.textContent=`
@@ -22,11 +22,9 @@
  section.className='stats-panel';
  const group=[...panel.querySelectorAll('.lab-group')].find(g=>g.querySelector('#openPlaces'));
  if(!group)return;group.append(section);
- const details=section.querySelector('details'),scope=section.querySelector('select'),[passage,compare]=section.querySelectorAll('input'),button=section.querySelector('button'),out=section.querySelector('[role=status]');
+ const details=section.querySelector('details'),scope=section.querySelector('select'),passage=section.querySelector('input'),button=section.querySelector('button'),out=section.querySelector('[role=status]');
  explore.addEventListener('click',()=>{scope.value=state.mode==='range'?'selected':state.mode==='study'?'verse':'chapter';passage.value=state.mode==='range'?rangeLookup:'';out.replaceChildren();});
- const passageLabel=passage.closest('label'),compareLabel=compare.closest('label');
- const toggle=document.createElement('button');toggle.type='button';toggle.className='ghost';toggle.textContent='Compare passages';compareLabel.before(toggle);compareLabel.hidden=true;
- toggle.onclick=()=>{compareLabel.hidden=!compareLabel.hidden;toggle.textContent=compareLabel.hidden?'Compare passages':'Remove comparison';if(compareLabel.hidden)compare.value='';else compare.focus();};
+ const passageLabel=passage.closest('label');
  function syncScope(){passageLabel.hidden=scope.value!=='selected';}
  scope.addEventListener('change',syncScope);explore.addEventListener('click',syncScope);syncScope();
  const cache=new Map();
@@ -48,7 +46,7 @@
   button.disabled=true;out.textContent='Calculating…';
   try{
    const query=scope.value==='selected'?passage.value:scope.value==='verse'?state.book+' '+state.chapter+':'+state.verse:scope.value==='chapter'?state.book+' '+state.chapter:scope.value==='book'?state.book:'NT';
-   const queries=[query,...(compare.value.trim()?[compare.value.trim()]:[])];
+   const queries=[query];
    const results=[];for(const q of queries)results.push(await calculate(q));
    const table=document.createElement('table');
    function row(values,head=false){const tr=table.insertRow();for(const value of values){const cell=document.createElement(head?'th':'td');cell.textContent=value;tr.append(cell);}}
