@@ -12,7 +12,7 @@ const pocketReader=(()=>{
   async function mount(){
     const url=new URL('streaming-lab/index.html',location.href);
     const response=await fetch(url);
-    if(!response.ok)throw Error('PocketTTS setup unavailable. Check your connection and retry.');
+    if(!response.ok)throw Error('Live English setup unavailable. Check your connection and retry.');
     const doc=new DOMParser().parseFromString(await response.text(),'text/html');
     const src=doc.querySelector('script[type=module]').getAttribute('src');
     const runtime=new URL(src,url);
@@ -80,7 +80,7 @@ const pocketReader=(()=>{
   document.getElementById('voiceClose').onclick=close;
   return {
     async ready(report,valid){
-      report('Preparing English PocketTTS…');
+      report('Preparing live English…');
       const engine=await init();
       if(valid())await engine.ready(report,valid);
     },
