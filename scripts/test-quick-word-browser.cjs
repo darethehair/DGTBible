@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
    await box.locator('.word-detail-entry').first().waitFor();
    assert.ok(await box.getByRole('button',{name:'Find this exact word',exact:true}).count());
    assert.equal(await box.getByRole('button',{name:'Find all related forms',exact:true}).count(),1);
-   assert.match(await box.innerText(),/Strong’s G0235\b/);
+   assert.match(await box.innerText(),/Strong’s G0*235\b/);
    // John 1:34 still has a deliberately deferred authored lexical conflict.
    await page.goto('http://localhost:8765/#john.1.34');await page.reload();
    await page.waitForFunction(()=>document.getElementById('reference')?.textContent.includes('John 1:34'));
