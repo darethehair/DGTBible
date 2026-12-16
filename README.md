@@ -12,6 +12,8 @@ A fresh Direct Greek Translation. Four interactive text layers. Ancient manuscri
 
 </div>
 
+> **Now part of DirectBible!** The unified Old and New Testament study Bible is available at [**DirectBible — open the live app →**](https://darethehair.github.io/DirectBible/). This original reader remains available as a historical project; ongoing unified development takes place in [DirectBible on GitHub](https://github.com/darethehair/DirectBible).
+
 DGTBible is a free, open-source study Bible for readers who want to examine Scripture beyond a single English translation. Read the complete New Testament in Greek or English, explore how individual words correspond across the text layers, listen to recorded narration, and examine the ancient manuscript itself.
 
 ## Translation coverage
